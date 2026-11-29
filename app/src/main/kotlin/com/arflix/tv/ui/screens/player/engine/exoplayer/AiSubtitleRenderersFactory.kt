@@ -167,7 +167,7 @@ class AiSubtitleRenderersFactory(
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(capture))
+            .setAudioProcessors(arrayOf(com.arflix.tv.fiptv.player.FiptvDialogue.newProcessor(), capture))
             .build()
         // Sync by hearing: hears the decoded audio where its own look-ahead copy can't be decoded.
         return audioDecoderFallback.wrapSink(

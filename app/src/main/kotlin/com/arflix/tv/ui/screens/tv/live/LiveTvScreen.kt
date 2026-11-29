@@ -3287,7 +3287,7 @@ fun LiveTvScreen(
     val exoPlayer = remember(liveLoadControl, fiptvDecoderGeneration) {
         ExoPlayer.Builder(context)
             // fIPTV: Decoder-Rückfall; nach eingefrorenem Bild Software-Decoder (FiptvDecoderGuard)
-            .setRenderersFactory(com.arflix.tv.fiptv.player.FiptvDecoderGuard.apply(androidx.media3.exoplayer.DefaultRenderersFactory(context), context))
+            .setRenderersFactory(com.arflix.tv.fiptv.player.FiptvDecoderGuard.apply(com.arflix.tv.fiptv.player.FiptvDialogue.RenderersFactory(context), context))
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(liveLoadControl)
             // A live stream whose buffer stops moving while buffering raises an error after
@@ -3373,7 +3373,7 @@ fun LiveTvScreen(
     }
     SideEffect { com.arflix.tv.fiptv.FiptvEffects.playbackActive = isFullScreen }
     // fIPTV: Nachtmodus (Ton) und Bild-in-Bild
-    DisposableEffect(exoPlayer, com.arflix.tv.fiptv.FiptvNightMode.enabled) {
+    DisposableEffect(exoPlayer, com.arflix.tv.fiptv.FiptvNightMode.enabled, com.arflix.tv.fiptv.player.FiptvDialogue.level) {
         val night = com.arflix.tv.fiptv.FiptvNightMode.attach(exoPlayer)
         onDispose { night.release() }
     }

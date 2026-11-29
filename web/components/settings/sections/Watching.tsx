@@ -6,7 +6,7 @@ import { CONTENT_LANGUAGE_OPTIONS } from "@/lib/i18n/languageOptions";
 import { languageCode, TRACK_LANGUAGES, trackLanguageName } from "@/lib/languages";
 import { useApp, useAppPick } from "@/lib/store";
 import type { AppSettings, QualityFilterConfig } from "@/lib/types";
-import { LIVE_LATENCY_LABELS, liveLatency, setLiveLatency, livePauseEnabled, setLivePause, startLiveEnabled, setStartLive, nightModeEnabled, setNightMode, animationsEnabled, setAnimations, setSounds, setSpaceMode, setSpacePalette, soundsEnabled, SPACE_PALETTES, spaceMode, spacePalette } from "@/lib/fiptvEffects";
+import { DIALOGUE_LABELS, dialogueLevel, setDialogueLevel, LIVE_LATENCY_LABELS, liveLatency, setLiveLatency, livePauseEnabled, setLivePause, startLiveEnabled, setStartLive, nightModeEnabled, setNightMode, animationsEnabled, setAnimations, setSounds, setSpaceMode, setSpacePalette, soundsEnabled, SPACE_PALETTES, spaceMode, spacePalette } from "@/lib/fiptvEffects";
 import { EPG_OFFSET_CHOICES, epgOffsetLabel, epgOffsets, setGlobalEpgOffset } from "@/lib/fiptvLiveCustom";
 import { Group, Row, SecretInput, Segmented, Select, SectionHeader, Slider, Status, Swatches, Toggle, safeArray } from "../ui";
 
@@ -75,6 +75,9 @@ export function PlaybackSection() {
         </Row>
         <Row id="fiptv-night" label="Nachtmodus (Ton)" hint="Gleicht laute und leise Stellen an – Werbung leiser, Dialoge verständlicher." scope="all">
           <NightToggle />
+        </Row>
+        <Row id="fiptv-dialogue" label="Sprache hervorheben" hint="Dialoge werden lauter und klarer, Musik und Effekte leiser – hilft bei schlechtem Ton. Bei 5.1/7.1 wird die Sprachspur angehoben." scope="all">
+          <DialogueSelect />
         </Row>
         <Row id="fiptv-epg-offset" label="Zeitversatz Programm" hint="Liegt das Programm deines Anbieters immer daneben? Hier für alle Sender verschieben – einzelne Sender per Rechtsklick im Live TV." scope="all">
           <EpgOffsetSelect />
@@ -417,6 +420,12 @@ function EpgOffsetSelect() {
   const [value, setValue] = useState(() => String(epgOffsets().global));
   return <Select label="Zeitversatz Programm" value={value} options={EPG_OFFSET_CHOICES.map((m) => [String(m), epgOffsetLabel(m)] as [string, string])}
     onChange={(v) => { setGlobalEpgOffset(Number(v)); setValue(v); }} />;
+}
+
+function DialogueSelect() {
+  const [value, setValue] = useState(() => String(dialogueLevel()));
+  return <Select label="Sprache hervorheben" value={value} options={DIALOGUE_LABELS.map((name, i) => [String(i), name] as [string, string])}
+    onChange={(v) => { setDialogueLevel(Number(v)); setValue(v); }} />;
 }
 
 function LatencySelect() {

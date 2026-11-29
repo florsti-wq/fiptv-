@@ -62,7 +62,7 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
         val growing = { recId != null && FiptvRecordService.isRunning(recId) }
         // fIPTV: FFmpeg-Ton (DTS, TrueHD …), falls das Gerät ihn nicht selbst abspielen kann
         val exo = ExoPlayer.Builder(this)
-            .setRenderersFactory(androidx.media3.exoplayer.DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+            .setRenderersFactory(com.arflix.tv.fiptv.player.FiptvDialogue.RenderersFactory(this).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .build()
         player = exo

@@ -165,37 +165,91 @@ export function setNightMode(on: boolean) {
   listeners.forEach((l) => l());
 }
 
-type NightChain = { ctx: AudioContext; source: MediaElementAudioSourceNode; comp: DynamicsCompressorNode; gain: GainNode };
+// fIPTV: Sprache hervorheben – 0 Aus, 1 Leicht, 2 Stark
+const DIALOGUE_KEY = "fiptv.dialogue";
+export const DIALOGUE_LABELS = ["Aus", "Leicht", "Stark"];
+export function dialogueLevel(): number {
+  if (typeof window === "undefined") return 0;
+  try { const v = Number(localStorage.getItem(DIALOGUE_KEY)); return v === 1 || v === 2 ? v : 0; } catch { return 0; }
+}
+export function setDialogueLevel(v: number) {
+  try { localStorage.setItem(DIALOGUE_KEY, String(v)); } catch { /* ignore */ }
+  listeners.forEach((l) => l());
+}
+
+type NightChain = { ctx: AudioContext; source: MediaElementAudioSourceNode; nodes: AudioNode[] };
 const nightChains = new WeakMap<HTMLVideoElement, NightChain>();
 
 /**
- * Hängt den Kompressor an ein Video. Nur bei Streams über Media Source (blob:), sonst
- * würde fremder Ton ohne CORS stumm. Einmal verbunden, wird nur noch umgeschaltet.
+ * Hängt Nachtmodus und Sprach-Hervorhebung an ein Video. Nur bei Streams über Media Source (blob:),
+ * sonst würde fremder Ton ohne CORS stumm. Einmal verbunden, wird bei Änderungen neu verschaltet.
+ *
+ * Sprache: Sie liegt in der Mitte – bei 5.1/7.1 im Center-Kanal, bei Stereo im Anteil, der links und
+ * rechts gleich ist. Dieser wird angehoben, Seiten/Raum/Bass abgesenkt; dazu ein Entzerrer, der den
+ * Sprachbereich (1–5 kHz) anhebt. Mehrkanal-Ton wird dabei selbst auf Stereo heruntergemischt.
  */
 export function applyNightMode(video: HTMLVideoElement | null) {
   if (!video) return;
-  const on = nightModeEnabled();
+  const night = nightModeEnabled();
+  const dlg = dialogueLevel();
   let chain = nightChains.get(video);
   if (!chain) {
-    if (!on || !video.currentSrc.startsWith("blob:")) return;
+    if ((!night && !dlg) || !video.currentSrc.startsWith("blob:")) return;
     try {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
       const ctx = new Ctor();
       const source = ctx.createMediaElementSource(video);
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -30; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.25;
-      const gain = ctx.createGain();
-      chain = { ctx, source, comp, gain };
+      chain = { ctx, source, nodes: [] };
       nightChains.set(video, chain);
     } catch { return; }
   }
   const c = chain;
   try {
-    c.source.disconnect(); c.comp.disconnect(); c.gain.disconnect();
-    if (on) { c.source.connect(c.comp).connect(c.gain).connect(c.ctx.destination); c.gain.gain.value = 1.8; }
-    else c.source.connect(c.ctx.destination);
-    if (c.ctx.state === "suspended") void c.ctx.resume().catch(() => undefined);
+    c.source.disconnect();
+    c.nodes.forEach((n) => { try { n.disconnect(); } catch { /* egal */ } });
+    c.nodes = [];
+    const ctx = c.ctx;
+    const keep = <T extends AudioNode>(n: T) => { c.nodes.push(n); return n; };
+    let tail: AudioNode = c.source;
+    if (dlg) {
+      const mid = dlg === 1 ? 1.25 : 1.45, side = dlg === 1 ? 0.55 : 0.3;
+      const center = dlg === 1 ? 1.6 : 2.1, others = dlg === 1 ? 0.7 : 0.5, lfe = dlg === 1 ? 0.6 : 0.4;
+      const a = (mid + side) / 2, b = (mid - side) / 2;
+      const split = keep(ctx.createChannelSplitter(6));
+      const merge = keep(ctx.createChannelMerger(2));
+      c.source.connect(split);
+      const route = (from: number, to: number, g: number) => { const n = keep(ctx.createGain()); n.gain.value = g; split.connect(n, from); n.connect(merge, 0, to); };
+      // vorne links/rechts: Mitte anheben, Seiten absenken (bei Stereo ist das die ganze Sache)
+      route(0, 0, a); route(1, 0, b); route(1, 1, a); route(0, 1, b);
+      // 5.1/7.1: Center in beide Seiten, Bass und Raum leiser
+      route(2, 0, center * 0.707); route(2, 1, center * 0.707);
+      route(3, 0, lfe * 0.5); route(3, 1, lfe * 0.5);
+      route(4, 0, others * 0.707); route(5, 1, others * 0.707);
+      const eq: [BiquadFilterType, number, number][] = dlg === 1
+        ? [["lowshelf", 120, -4], ["peaking", 350, -1], ["peaking", 1000, 2], ["peaking", 2500, 4], ["peaking", 5000, 2.5], ["highshelf", 12000, -1]]
+        : [["lowshelf", 120, -7], ["peaking", 350, -2], ["peaking", 1000, 3], ["peaking", 2500, 6.5], ["peaking", 5000, 4], ["highshelf", 12000, -2]];
+      tail = merge;
+      for (const [type, f, g] of eq) {
+        const q = keep(ctx.createBiquadFilter());
+        q.type = type; q.frequency.value = f; q.gain.value = g; q.Q.value = 1;
+        tail.connect(q); tail = q;
+      }
+    }
+    if (night) {
+      const comp = keep(ctx.createDynamicsCompressor());
+      comp.threshold.value = -30; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.25;
+      const gain = keep(ctx.createGain()); gain.gain.value = 1.8;
+      tail.connect(comp); comp.connect(gain); tail = gain;
+    }
+    if (dlg || night) {
+      // Schutz vor Übersteuern
+      const limit = keep(ctx.createDynamicsCompressor());
+      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.06;
+      tail.connect(limit); tail = limit;
+    }
+    tail.connect(ctx.destination);
+    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
   } catch { /* ignore */ }
 }
 

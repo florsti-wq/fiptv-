@@ -1880,7 +1880,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
             }
     }
     // fIPTV: Nachtmodus (Ton) und Bild-in-Bild
-    DisposableEffect(exoPlayer, com.arflix.tv.fiptv.FiptvNightMode.enabled) {
+    DisposableEffect(exoPlayer, com.arflix.tv.fiptv.FiptvNightMode.enabled, com.arflix.tv.fiptv.player.FiptvDialogue.level) {
         val night = com.arflix.tv.fiptv.FiptvNightMode.attach(exoPlayer)
         com.arflix.tv.fiptv.FiptvPip.activePlayer = exoPlayer
         onDispose {

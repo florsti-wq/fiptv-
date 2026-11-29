@@ -140,6 +140,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.ui.draw.alpha
@@ -342,7 +343,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
             (if (BuildConfig.AUDIO_SYNC_AVAILABLE) listOf(48) else emptyList()) +
             listOf(39, 9, 45)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33) + LIVE_AI_SUBS_ROWS
-        "playback" -> listOf(73, 74, 75, 76, 64, 70, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
+        "playback" -> listOf(73, 74, 75, 76, 80, 64, 70, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
         "appearance" -> listOf(62, 63, 65, 67, 68, 66, 17, 49, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69)
         "profiles" -> listOf(19, 61)
         "network" -> listOf(77, 78, 79, 25, 26, 35)
@@ -1486,6 +1487,7 @@ fun SettingsScreen(
                                                 74 -> com.arflix.tv.fiptv.rec.FiptvTimeshift.toggle()
                                                 75 -> com.arflix.tv.fiptv.player.FiptvLiveLatency.cycle()
                                                 76 -> com.arflix.tv.fiptv.live.FiptvEpgOffset.cycleGlobal()
+                                                80 -> com.arflix.tv.fiptv.player.FiptvDialogue.cycle()
                                                 77 -> { com.arflix.tv.fiptv.FiptvLan.setupRequested = true }
                                                 78 -> { com.arflix.tv.fiptv.FiptvTransfer.sendRequested = true }
                                                 79 -> { com.arflix.tv.fiptv.FiptvTransfer.receiveRequested = true }
@@ -7041,6 +7043,7 @@ private fun TvGeneralSettingsRows(
                 78 -> SettingsRow(Icons.Default.Devices, "Auf anderes Gerät übertragen", "Quellen, Profile, Favoriten und Einstellungen per WLAN auf einen anderen Fernseher oder ein Handy kopieren", "Senden", focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTransfer.sendRequested = true }, Modifier.settingsFocusSlot(localIndex))
                 79 -> SettingsRow(Icons.Default.Devices, "Von anderem Gerät übernehmen", "Alles von einem eingerichteten fIPTV-Gerät im WLAN holen – ersetzt die Einrichtung hier", "Übernehmen", focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTransfer.receiveRequested = true }, Modifier.settingsFocusSlot(localIndex))
                 77 -> SettingsRow(Icons.Default.QrCode, "Quelle per Handy oder PC hinzufügen", "QR-Code scannen und Xtream-, M3U- oder Stalker-Zugang bequem am Handy eintippen", "Öffnen", focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvLan.setupRequested = true }, Modifier.settingsFocusSlot(localIndex))
+                80 -> SettingsRow(Icons.Default.RecordVoiceOver, "Sprache hervorheben", "Dialoge werden lauter und klarer, Musik und Effekte leiser – hilft bei schlechtem Ton", com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) }, focusedIndex == localIndex, { com.arflix.tv.fiptv.player.FiptvDialogue.cycle() }, Modifier.settingsFocusSlot(localIndex))
                 76 -> SettingsRow(Icons.Default.Schedule, "Zeitversatz Programm", "Liegt das Programm deines Anbieters immer daneben? Hier für alle Sender verschieben – einzelne Sender im Sendermenü", com.arflix.tv.fiptv.live.FiptvEpgOffset.globalMinutes.let { com.arflix.tv.fiptv.live.FiptvEpgOffset.label(it) }, focusedIndex == localIndex, { com.arflix.tv.fiptv.live.FiptvEpgOffset.cycleGlobal() }, Modifier.settingsFocusSlot(localIndex))
                 75 -> SettingsRow(Icons.Default.Schedule, "Live-Verzögerung", "Wie nah Live TV am echten Geschehen ist. Niedriger = schneller beim Sport, aber bei schwacher Leitung eher Ruckler", com.arflix.tv.fiptv.player.FiptvLiveLatency.mode.let { com.arflix.tv.fiptv.player.FiptvLiveLatency.label() }, focusedIndex == localIndex, { com.arflix.tv.fiptv.player.FiptvLiveLatency.cycle() }, Modifier.settingsFocusSlot(localIndex))
                 74 -> SettingsToggleRow("Live-Pause", "Beim Pausieren eines Senders wird zwischengespeichert, danach geht es zeitversetzt weiter", com.arflix.tv.fiptv.rec.FiptvTimeshift.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.rec.FiptvTimeshift.toggle() }, Modifier.settingsFocusSlot(localIndex))
