@@ -527,19 +527,20 @@ internal fun Cell(text: String, width: Int, bold: Boolean = false, color: Color 
 
 // ---------- Spiele ----------
 
-private fun LazyListScope.matchItems(matches: List<SportMatch>, grouped: Boolean, onMatch: (SportMatch) -> Unit) {
+private fun LazyListScope.matchItems(matches: List<SportMatch>, grouped: Boolean, section: String = "", onMatch: (SportMatch) -> Unit) {
     if (matches.isEmpty()) {
         item { Text("Keine Spiele in diesem Zeitraum.", color = Muted, fontSize = 15.sp) }
         return
     }
     var lastDay = ""
-    matches.forEach { m ->
+    // fIPTV: dasselbe Spiel kann aus mehreren Ligen/Quellen kommen → nur einmal zeigen (doppelte Schlüssel stürzen ab)
+    matches.distinctBy { it.id }.forEach { m ->
         val day = SportRepository.formatDay(m.startMs)
         if (grouped && day != lastDay) {
             lastDay = day
-            item(key = "d$day${m.id}") { Text(day, color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
+            item(key = "d$section$day${m.id}") { Text(day, color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
         }
-        item(key = "m" + m.id) {
+        item(key = "m$section" + m.id) {
             FocusCard(onClick = { onMatch(m) }) {
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { MatchLine(m, label = if (grouped) null else day) }
             }
@@ -638,12 +639,12 @@ private fun LazyListScope.teamItems(team: SportTeam, state: SportUiState, vm: Sp
     val open: (SportMatch) -> Unit = { vm.open(SportView.Match(it.league, it.id)) }
     if (live.isNotEmpty()) {
         item { Section("● Live") }
-        matchItems(live, grouped = false, onMatch = open)
+        matchItems(live, grouped = false, section = "live", onMatch = open)
     }
     item { Section("Nächste Spiele") }
-    matchItems(upcoming, grouped = false, onMatch = open)
+    matchItems(upcoming, grouped = false, section = "next", onMatch = open)
     item { Section("Letzte Ergebnisse") }
-    matchItems(results, grouped = false, onMatch = open)
+    matchItems(results, grouped = false, section = "done", onMatch = open)
     val idx = state.table.indexOfFirst { it.team.id == team.id }
     if (idx >= 0) {
         item { Section("Bundesliga-Tabelle") }

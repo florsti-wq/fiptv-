@@ -181,20 +181,20 @@ fun FiptvSearchScreen(
             }
         }
         section("Sender", state.channels, com.arflix.tv.fiptv.FiptvIcons.LiveTv) { list ->
-            items(list, key = { it.id }) { ch -> ChannelCard(ch) { onTuneChannel(ch.id) } }
+            items(list.distinctBy { it.id }, key = { it.id }) { ch -> ChannelCard(ch) { onTuneChannel(ch.id) } }
         }
         section("Filme & Serien (Stremio)", state.catalog, com.arflix.tv.fiptv.FiptvIcons.PlayCircle) { list ->
-            items(list, key = { "c${it.mediaType}${it.id}" }) { m ->
+            items(list.distinctBy { "${it.mediaType}${it.id}" }, key = { "c${it.mediaType}${it.id}" }) { m ->
                 PosterCard(listOf(m.title, m.year).filter { it.isNotBlank() }.joinToString(" · "), m.image.ifBlank { null }) { onOpenDetails(m.mediaType, m.id) }
             }
         }
         section("Filme beim Anbieter", state.movies, com.arflix.tv.fiptv.FiptvIcons.Film) { list ->
-            items(list, key = { "m${it.id}" }) { m ->
+            items(list.distinctBy { it.id }, key = { "m${it.id}" }) { m ->
                 PosterCard(m.name, m.poster) { viewModel.prepareMovie(m)?.let { (e, start) -> onPlay(e, start) } }
             }
         }
         section("Serien beim Anbieter", state.series, com.arflix.tv.fiptv.FiptvIcons.Film) { list ->
-            items(list, key = { "s${it.id}" }) { s ->
+            items(list.distinctBy { it.id }, key = { "s${it.id}" }) { s ->
                 PosterCard(s.name, s.poster) {
                     FiptvSearchBridge.series = s
                     FiptvNav.open(FiptvNav.VOD)
@@ -202,7 +202,7 @@ fun FiptvSearchScreen(
             }
         }
         section("Mediathek", state.mediathek, com.arflix.tv.fiptv.FiptvIcons.Mediathek) { list ->
-            items(list, key = { "mt${it.id}" }) { item ->
+            items(list.distinctBy { it.id }, key = { "mt${it.id}" }) { item ->
                 TextCard(
                     title = item.title,
                     line1 = listOf(MediathekRepository.channelLabel(item.channel), item.topic.takeIf { it != item.title }.orEmpty())

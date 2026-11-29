@@ -176,7 +176,7 @@ internal fun LazyListScope.tennisItems(tournaments: List<TennisTournament>) {
     }
     tournaments.forEach { t ->
         item(key = "t_${t.id}") { Section(t.name, if (t.major) com.arflix.tv.fiptv.FiptvIcons.Trophy else com.arflix.tv.fiptv.FiptvIcons.Tennis) }
-        items(t.matches.take(40), key = { "m_${t.id}_${it.id}" }) { m ->
+        items(t.matches.distinctBy { it.id }.take(40), key = { "m_${t.id}_${it.id}" }) { m ->
             FocusCard(onClick = {}) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(130.dp)) {
