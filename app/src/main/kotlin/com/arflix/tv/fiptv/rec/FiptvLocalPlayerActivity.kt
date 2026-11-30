@@ -12,6 +12,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -133,14 +134,14 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
                                 "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) },
                                 color = Color.White, fontSize = 13.sp,
                                 modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(8.dp))
-                                    .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { cycleAudioFx(dialogue = true); uiPoke = System.nanoTime() } }
+                                    .pointerInput(Unit) { detectTapGestures { cycleAudioFx(dialogue = true); uiPoke = System.nanoTime() } }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                             Text(
                                 "Nachtmodus: " + if (FiptvNightMode.enabled) "An" else "Aus",
                                 color = Color.White, fontSize = 13.sp,
                                 modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(8.dp))
-                                    .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { cycleAudioFx(dialogue = false); uiPoke = System.nanoTime() } }
+                                    .pointerInput(Unit) { detectTapGestures { cycleAudioFx(dialogue = false); uiPoke = System.nanoTime() } }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
