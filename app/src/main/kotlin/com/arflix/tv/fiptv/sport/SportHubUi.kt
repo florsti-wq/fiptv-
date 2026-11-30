@@ -132,7 +132,7 @@ internal class HubEntry(val game: SportMatch? = null, val event: SportGuideEvent
     val rowKey: String get() = game?.league?.label ?: event!!.sport.label
 }
 
-private enum class HubDay(val label: String) { YESTERDAY("Gestern"), TODAY("Heute"), TOMORROW("Morgen"), LATER("Weitere Tage") }
+private enum class HubDayPick(val label: String) { YESTERDAY("Gestern"), TODAY("Heute"), TOMORROW("Morgen"), LATER("Weitere Tage") }
 
 private fun dayOff(ms: Long): Long {
     val zone = java.time.ZoneId.systemDefault()
@@ -171,7 +171,7 @@ internal fun SportHubPage(
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
-    var day by rememberSaveable { mutableStateOf(HubDay.TODAY) }
+    var day by rememberSaveable { mutableStateOf(HubDayPick.TODAY) }
     var filter by rememberSaveable { mutableStateOf("all") }
     var focusedId by rememberSaveable { mutableStateOf<String?>(null) }
     val reminders by FiptvReminders.keys.collectAsState()
@@ -187,11 +187,11 @@ internal fun SportHubPage(
         val off = dayOff(e.startMs)
         val live = e.live(now)
         when (day) {
-            HubDay.YESTERDAY -> off == -1L && !live
-            HubDay.TODAY -> off == 0L || live
-            HubDay.TOMORROW -> off == 1L && !live
-            HubDay.LATER -> off >= 2L && !live
-        } && (day == HubDay.YESTERDAY || e.game != null || !e.finished(now))
+            HubDayPick.YESTERDAY -> off == -1L && !live
+            HubDayPick.TODAY -> off == 0L || live
+            HubDayPick.TOMORROW -> off == 1L && !live
+            HubDayPick.LATER -> off >= 2L && !live
+        } && (day == HubDayPick.YESTERDAY || e.game != null || !e.finished(now))
     }
     val shown = ofDay.filter { e ->
         when (filter) {
@@ -296,7 +296,7 @@ internal fun SportHubPage(
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = 40.dp), modifier = Modifier.fillMaxSize()) {
             item(key = "days") {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HubDay.entries.forEach { d -> HubChip(d.label, active = d == day, onClick = { day = d }) }
+                    HubDayPick.entries.forEach { d -> HubChip(d.label, active = d == day, onClick = { day = d }) }
                 }
             }
             item(key = "filters") {
@@ -322,7 +322,7 @@ internal fun SportHubPage(
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(206.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 10.dp, bottom = 24.dp)) {
                 RailLabel("Tag")
-                HubDay.entries.forEach { d ->
+                HubDayPick.entries.forEach { d ->
                     RailItem(d.label, selected = d == day, icon = com.arflix.tv.fiptv.FiptvIcons.Calendar) { day = d; focusedId = null }
                 }
                 RailLabel("Sportarten")
