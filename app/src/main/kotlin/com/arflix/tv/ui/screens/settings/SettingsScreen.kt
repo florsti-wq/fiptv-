@@ -339,7 +339,8 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
     return when (section) {
         "language" -> listOf(0, 3, 1, 2)
         // 48 (sync by hearing) only where it exists: the sideload build.
-        "subtitles" -> listOf(4, 5, 6, 7, 42, 8, 38) +
+        // fIPTV: Ton-Einstellungen (Sprache hervorheben, Nachtmodus) auch hier, nicht nur unter Wiedergabe
+        "subtitles" -> listOf(80, 71, 4, 5, 6, 7, 42, 8, 38) +
             (if (BuildConfig.AUDIO_SYNC_AVAILABLE) listOf(48) else emptyList()) +
             listOf(39, 9, 45)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33) + LIVE_AI_SUBS_ROWS
@@ -5321,6 +5322,7 @@ private fun MobileSettingsSubPage(
                 )
             }
             "Playback & Controls" -> {
+                FiptvMobilePlaybackRows()
                 MobileSettingsCategory(title = stringResource(R.string.settings_section_playback)) {
                     MobileSettingsRow(
                         icon = Icons.Default.PlayArrow,
@@ -5469,6 +5471,7 @@ private fun MobileSettingsSubPage(
                 }
             }
             "Audio & Subtitles" -> {
+                FiptvMobileAudioRows()
                 MobileSettingsCategory(title = stringResource(R.string.settings_section_subtitles)) {
                     MobileSettingsRow(
                         icon = Icons.Default.Subtitles,
@@ -5647,6 +5650,7 @@ private fun MobileSettingsSubPage(
                 }
             }
             "Appearance" -> {
+                FiptvMobileAppearanceRows()
                 MobileSettingsCategory(title = stringResource(R.string.settings_section_appearance)) {
                     MobileSettingsRow(
                         icon = Icons.Default.Bookmark,
@@ -5872,6 +5876,7 @@ private fun MobileSettingsSubPage(
                     onMoveStalkerPortalBy = { id, steps -> viewModel.onMoveStalkerPortalBy(id, steps) },
                     pageScrollState = scrollState,
                 )
+                FiptvMobileTransferRows()
             }
             "Home Server" -> {
                 HomeServerSettings(
@@ -6758,8 +6763,8 @@ private fun tvSettingsFocusedHelp(section: String, focusedIndex: Int): TvSetting
             else -> TvSettingsHelp(stringResource(R.string.default_audio), stringResource(R.string.settings_help_default_audio_desc))
         }
         "subtitles" -> when (focusedIndex) {
-            0 -> TvSettingsHelp(stringResource(R.string.default_subtitle), stringResource(R.string.settings_help_default_subtitle_desc))
-            1 -> TvSettingsHelp(stringResource(R.string.settings_help_secondary_subtitle), stringResource(R.string.settings_help_secondary_subtitle_desc))
+            0 -> TvSettingsHelp("Sprache hervorheben", "Hebt die Sprache an und senkt Musik, Effekte und Bass – bei 5.1/7.1 wird die Sprachspur selbst verstärkt. Wirkt nicht, wenn der Ton unverändert an eine Soundbar durchgereicht wird.")
+            1 -> TvSettingsHelp("Nachtmodus", "Gleicht laute und leise Stellen an. Lässt sich mit „Sprache hervorheben“ kombinieren.")
             else -> TvSettingsHelp(stringResource(R.string.settings_help_subtitle_pref), stringResource(R.string.settings_help_subtitle_pref_desc))
         }
         "ai_subtitles" -> TvSettingsHelp(stringResource(R.string.ai_subtitles_section), stringResource(R.string.settings_help_ai_subtitles_desc))
