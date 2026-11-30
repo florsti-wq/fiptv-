@@ -14,10 +14,12 @@ import {
 } from "@/lib/fiptvSport";
 import { F1View, TennisView, WrestlingView } from "./MoreSports";
 import { GoalAlertToggle } from "@/components/fiptv/GoalAlerts";
+import { SportHub } from "./SportHub";
+import { collectSportGuideEvents, hubNorm, hubSport, type SportGuideEvent } from "@/lib/fiptvSportHub";
 import { FiptvIcon } from "@/components/fiptv/FiptvIcon";
 
 type Tab = "hub" | "mine" | "football" | "f1" | "tennis" | "wrestling";
-type Page = { kind: "team"; team: SportTeam } | { kind: "match"; match: SportMatch } | { kind: "league"; league: League } | null;
+type Page = { kind: "event"; event: SportGuideEvent } | { kind: "team"; team: SportTeam } | { kind: "match"; match: SportMatch } | { kind: "league"; league: League } | null;
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
@@ -122,46 +124,67 @@ function Status({ loading, error, reload }: { loading: boolean; error: string; r
   return null;
 }
 
-type HubDay = "y" | "t" | "m" | "l";
-const HUB_DAYS: Array<[HubDay, string]> = [["y", "Gestern"], ["t", "Heute"], ["m", "Morgen"], ["l", "Weitere Tage"]];
 
-function Hub({ myTeams, onOpen }: { myTeams: SportTeam[]; onOpen: (m: SportMatch) => void }) {
+function Hub({ myTeams, onOpen, toggle, onEvent }: { myTeams: SportTeam[]; onOpen: (m: SportMatch) => void; toggle: (t: SportTeam) => void; onEvent: (e: SportGuideEvent) => void }) {
   const { data, loading, error, reload } = useLoad(allMatches, []);
-  const [day, setDay] = useState<HubDay>("t");
-  const [mineOnly, setMineOnly] = useState(false);
+  const { iptvSnapshot, playChannel } = useAppPick("iptvSnapshot", "playChannel");
   useEffect(() => {
     if (!data?.some((m) => m.state === "in")) return;
     const t = window.setInterval(reload, 60_000);
     return () => window.clearInterval(t);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const soonGames = useMemo(() => (data ?? []).filter((m) => m.state === "in" || (m.state === "pre" && Date.parse(m.date) - Date.now() < 30 * 3600_000)).slice(0, 40), [data]);
+  const mine = useMemo(() => new Set(myTeams.map((t) => t.id)), [myTeams]);
+  const games = useMemo(() => {
+    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(0, 0, 0, 0);
+    return (data ?? []).filter((m) => m.league !== "club.friendly" || mine.has(m.home.id) || mine.has(m.away.id))
+      .filter((m) => m.state === "in" || (m.state === "pre" && Date.parse(m.date) - Date.now() < 8 * 86_400_000) || (m.state === "post" && Date.parse(m.date) >= y.getTime()));
+  }, [data, mine]);
+  const soonGames = useMemo(() => games.filter((m) => m.state === "in" || (m.state === "pre" && Date.parse(m.date) - Date.now() < 30 * 3600_000)).slice(0, 40), [games]);
   const sources = useGameSources(soonGames);
-  if (!data) return <Status loading={loading} error={error} reload={reload} />;
-  const mine = new Set(myTeams.map((t) => t.id));
-  const isMine = (m: SportMatch) => mine.has(m.home.id) || mine.has(m.away.id);
-  const games = data.filter((m) => m.league !== "club.friendly" || isMine(m)).filter((m) => {
-    const off = dayOffset(m.date), live = m.state === "in";
-    const ok = day === "y" ? off === -1 : day === "t" ? off === 0 || live : day === "m" ? off === 1 && !live : off >= 2 && !live;
-    return ok && (!mineOnly || isMine(m));
-  });
-  const live = games.filter((m) => m.state === "in");
-  const upcoming = games.filter((m) => m.state === "pre");
-  const done = games.filter((m) => m.state === "post");
-  const dayLabel = HUB_DAYS.find(([k]) => k === day)?.[1] ?? "";
+  const guideKey = Object.keys(iptvSnapshot.nowNext ?? {}).length;
+  const events = useMemo(() => {
+    const channels = iptvSnapshot.allChannels?.length ? iptvSnapshot.allChannels : iptvSnapshot.channels;
+    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(0, 0, 0, 0);
+    const keyed = games.map((g) => ({ start: Date.parse(g.date), words: [g.home.name, g.away.name, ...(g.home.alt ?? []), ...(g.away.alt ?? [])]
+      .flatMap((n) => hubNorm(n).trim().split(" ").filter((w) => w.length >= 4)) }));
+    return collectSportGuideEvents(channels, iptvSnapshot.nowNext ?? {}, y.getTime(), Date.now() + 4 * 86_400_000, (sport, p) => {
+      if (sport !== "FOOTBALL") return false;
+      const t = hubNorm(p.title);
+      return keyed.some((k) => Math.abs(p.startUtcMillis - k.start) < 3 * 3600_000 && k.words.some((w) => t.includes(` ${w} `)));
+    });
+  }, [games, guideKey, iptvSnapshot.allChannels?.length, iptvSnapshot.channels.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error && !data) return <Status loading={false} error={error} reload={reload} />;
+  return <SportHub games={games} events={events} eventsLoading={false} loading={loading} sources={sources} myTeams={myTeams} toggle={toggle}
+    onOpenGame={onOpen} onOpenEvent={onEvent} onPlay={(c) => void playChannel(c)} />;
+}
+
+/** Sendung aus dem TV-Programm: alle Sender */
+function EventPage({ event }: { event: SportGuideEvent }) {
+  const { playChannel } = useAppPick("playChannel");
+  const now = Date.now();
+  const p = event.programme;
+  const live = p.startUtcMillis <= now && p.endUtcMillis > now;
+  const t = (ms: number) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   return (
     <>
-      <div className="sp-hub-summary">{dayLabel} · {games.length} Spiele{live.length ? ` · ${live.length} live` : ""}</div>
-      <div className="sp-hub-bar">
-        <div className="sp-seg">{HUB_DAYS.map(([k, label]) => <button key={k} type="button" className={day === k ? "on" : ""} onClick={() => setDay(k)}>{label}</button>)}</div>
-        <div className="sp-seg">
-          <button type="button" className={!mineOnly ? "on" : ""} onClick={() => setMineOnly(false)}>Alle</button>
-          <button type="button" className={mineOnly ? "on" : ""} onClick={() => setMineOnly(true)}>★ Meine Teams</button>
+      <div className="sp-hero"><div>
+        <small style={{ opacity: 0.6, fontWeight: 700 }}>{hubSport(event.sport).label.toUpperCase()}</small>
+        <h1>{event.title}</h1>
+        <div style={{ color: live ? "#ff5252" : "rgba(255,255,255,.65)" }}>
+          {new Date(p.startUtcMillis).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" })} · {t(p.startUtcMillis)}–{t(p.endUtcMillis)}{live ? " · läuft gerade" : ""}
         </div>
-      </div>
-      <MatchList title="● Live jetzt" tone="is-live" list={live} onOpen={onOpen} sources={sources} isMine={isMine} />
-      <MatchList title={day === "t" ? "Später heute" : day === "m" ? "Morgen" : day === "l" ? "Demnächst" : "Spiele"} list={upcoming.slice(0, 60)} onOpen={onOpen} sources={sources} isMine={isMine} />
-      <MatchList title="Beendet" tone="is-done" list={day === "y" ? done : done.reverse()} onOpen={onOpen} isMine={isMine} />
-      {!games.length && <div className="sp-empty">{mineOnly ? "Keine Spiele deiner Teams an diesem Tag." : "Keine Spiele an diesem Tag."}</div>}
+        {p.description && <p style={{ color: "rgba(255,255,255,.65)", maxWidth: 760 }}>{p.description}</p>}
+      </div></div>
+      <section className="sp-section"><h2>Auf {event.channels.length} {event.channels.length === 1 ? "Sender" : "Sendern"}</h2>
+        <div className="sp-sources">
+          {event.channels.map((c) => (
+            <button type="button" key={c.id} className="sp-source" onClick={() => void playChannel(c)}>
+              {c.logo ? <img src={c.logo} alt="" /> : <span className="sp-source-ph">TV</span>}
+              <span><b>{c.name}</b><small>{live ? "● läuft – jetzt ansehen" : `${c.group} · ab ${t(p.startUtcMillis)}`}</small></span>
+            </button>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
@@ -498,7 +521,7 @@ export function SportScreen() {
         {page ? <button type="button" className="sp-btn" onClick={back}><ArrowLeft size={16} /> Zurück</button> : <h1>Sport</h1>}
         {!page && (
           <div className="sp-tabs">
-            <button type="button" className={tab === "hub" ? "active" : ""} onClick={() => setTab("hub")}>Übersicht</button>
+            <button type="button" className={tab === "hub" ? "active" : ""} onClick={() => setTab("hub")}>Sports-Hub</button>
             <button type="button" className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>Meine Teams</button>
             <button type="button" className={tab === "football" ? "active" : ""} onClick={() => setTab("football")}><FiptvIcon name="Football" size={18} /> Fußball</button>
             <button type="button" className={tab === "f1" ? "active" : ""} onClick={() => setTab("f1")}><FiptvIcon name="Formula1" size={18} /> Formel 1</button>
@@ -511,7 +534,8 @@ export function SportScreen() {
       <div key={key}>
         {page?.kind === "match" ? <MatchPage match={page.match} />
           : page?.kind === "team" ? <TeamPage team={page.team} myTeams={myTeams} toggle={toggle} onOpen={openMatch} />
-          : tab === "hub" ? <Hub myTeams={myTeams} onOpen={openMatch} />
+          : page?.kind === "event" ? <EventPage event={page.event} />
+          : tab === "hub" ? <Hub myTeams={myTeams} onOpen={openMatch} toggle={toggle} onEvent={(e) => push({ kind: "event", event: e })} />
           : page?.kind === "league" ? <LeagueView league={page.league} myTeams={myTeams} toggle={toggle} onOpen={openMatch} onTeam={openTeam} />
           : tab === "mine" ? <MineView myTeams={myTeams} toggle={toggle} onTeam={openTeam} />
           : tab === "football" ? <FootballView onLeague={(l) => push({ kind: "league", league: l })} />
