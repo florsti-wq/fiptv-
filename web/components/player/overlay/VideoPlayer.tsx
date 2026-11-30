@@ -833,10 +833,10 @@ export function VideoPlayer({
     const next = activePanel === panel ? null : panel;
     setActivePanel(next);
     // Keep network work outside state updaters (React can replay them).
-    if (next === "audio" && audioProbeState === "idle"
+    if (next === "audio" && audioProbeState === "idle" && !liveTv
       && remuxTracks.length === 0 && transportTracks.audioTracks.length === 0) probeAudioTracks();
     setShowControls(true);
-  }, [activePanel, audioProbeState, remuxTracks.length, transportTracks.audioTracks.length, probeAudioTracks]);
+  }, [activePanel, audioProbeState, liveTv, remuxTracks.length, transportTracks.audioTracks.length, probeAudioTracks]);
 
   const openExternal = useCallback((player: "vlc" | "infuse", chosenStream: StreamSource) => {
     const selectedStream = withLiveLink(chosenStream);
@@ -1048,7 +1048,7 @@ export function VideoPlayer({
 
       <PlayerTopBar airPlayAllowed={airPlayAllowed} airPlayAvailable={airPlayAvailable} airPlayBlockedReason={airPlayBlockedReason} mediaMeta={mediaMeta} onClose={onClose} onToast={onToast} pauseOverview={pauseOverview} pipActive={pipActive} pipAvailable={pipAvailable} playing={playing} stream={stream} title={title} togglePip={togglePip} videoRef={videoRef} />
 
-      <PlayerSidePanel activePanel={activePanel} activeSubtitle={activeSubtitle} aiAvailable={aiAvailable} aiError={aiError} aiSubsActive={aiSubsActive} aiTargetName={aiTargetName} aiTranslating={aiTranslating} audioProbeState={audioProbeState} bufferAheadSec={bufferAheadSec} buffering={buffering} changeSubtitleDelay={changeSubtitleDelay} copyUrl={copyUrl} embeddedChoice={embeddedChoice} embeddedTracks={embeddedTracks} error={error} externalOptions={externalOptions} onSelectStream={onSelectStream} onToast={onToast} openExternalOption={openExternalOption} playbackRate={playbackRate} probeAudioTracks={probeAudioTracks} remuxAudioIndex={remuxAudioIndex} remuxTracks={remuxTracks} selectEmbedded={selectEmbedded} selectSubtitle={selectSubtitle} setActivePanel={setActivePanel} setAiSubsActive={setAiSubsActive} setPlaybackRate={setPlaybackRate} setSubtitleRetry={setSubtitleRetry} settings={settings} sourceGroups={sourceGroups} stream={stream} subtitleDelayMs={subtitleDelayMs} subtitleGroups={subtitleGroups} subtitleState={subtitleState} switchRemuxAudio={switchRemuxAudio} transportRef={transportRef} transportTracks={transportTracks} updateSettings={updateSettings} videoRef={videoRef} />
+      <PlayerSidePanel liveTv={liveTv} activePanel={activePanel} activeSubtitle={activeSubtitle} aiAvailable={aiAvailable} aiError={aiError} aiSubsActive={aiSubsActive} aiTargetName={aiTargetName} aiTranslating={aiTranslating} audioProbeState={audioProbeState} bufferAheadSec={bufferAheadSec} buffering={buffering} changeSubtitleDelay={changeSubtitleDelay} copyUrl={copyUrl} embeddedChoice={embeddedChoice} embeddedTracks={embeddedTracks} error={error} externalOptions={externalOptions} onSelectStream={onSelectStream} onToast={onToast} openExternalOption={openExternalOption} playbackRate={playbackRate} probeAudioTracks={probeAudioTracks} remuxAudioIndex={remuxAudioIndex} remuxTracks={remuxTracks} selectEmbedded={selectEmbedded} selectSubtitle={selectSubtitle} setActivePanel={setActivePanel} setAiSubsActive={setAiSubsActive} setPlaybackRate={setPlaybackRate} setSubtitleRetry={setSubtitleRetry} settings={settings} sourceGroups={sourceGroups} stream={stream} subtitleDelayMs={subtitleDelayMs} subtitleGroups={subtitleGroups} subtitleState={subtitleState} switchRemuxAudio={switchRemuxAudio} transportRef={transportRef} transportTracks={transportTracks} updateSettings={updateSettings} videoRef={videoRef} />
 
       <PlayerControlsBar activePanel={activePanel} appleMobile={appleMobile} badges={badges} bufPct={bufPct} canAdvance={canAdvance} duration={duration} error={error} fullscreen={fullscreen} hoverPct={hoverPct} hoverTime={hoverTime} liveTv={liveTv} muted={muted} openPanel={openPanel} pct={pct} playing={playing} playNextNow={playNextNow} scrubDisplayTime={scrubDisplayTime} seekBy={seekBy} setHoverPct={setHoverPct} setHoverTime={setHoverTime} setScrubTo={setScrubTo} toggleFullscreen={toggleFullscreen} togglePlay={togglePlay} transportRef={transportRef} videoRef={videoRef} volume={volume} />
     </section>

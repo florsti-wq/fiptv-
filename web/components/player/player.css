@@ -1188,3 +1188,9 @@
 /* fIPTV: Live-Pause (Windows) – Hinweis und Sprung zurück zum Live-Bild */
 .fiptv-timeshift-chip { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 40; padding: 9px 16px; border: 1px solid #ffffff33; border-radius: 999px; background: #0b0d10cc; color: #ffd56b; font: 600 14px/1.2 inherit; cursor: pointer; backdrop-filter: blur(6px); }
 .fiptv-timeshift-chip:hover, .fiptv-timeshift-chip:focus-visible { background: #1d2127ee; outline: 2px solid #ffd56b; }
+
+/* fIPTV: Hinweis „Tonspuren nicht lesbar“ mit kleinem Knopf (nicht der große globale .secondary-Stil) */
+.player-panel-failed { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.player-panel-failed p { margin: 0; }
+.player-panel-retry { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.player-panel-retry:hover, .player-panel-retry:focus-visible { background: #fff; color: #0b0b0d; outline: none; }
