@@ -79,6 +79,8 @@ button {
   width: auto;
   filter: drop-shadow(0 0 28px rgba(0, 213, 136, 0.26));
 }
+/* fIPTV: Seiten beginnen unter der Menüleiste (TopNav misst --topnav-bottom), auch wenn deren Hervorhebungen größer sind */
+:root { --page-top: max(clamp(84px, 9vh, 108px), calc(var(--topnav-bottom, 0px) + 14px)); }
 .mobile-header,
 .mobile-bottom-nav {
   display: none !important;

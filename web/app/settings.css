@@ -262,7 +262,7 @@
 /* Settings screen. Scoped to .st-* so the older, layered settings rules in
    globals.css cannot reach it. */
 .st-shell {
-  --st-top: clamp(84px, 10vh, 108px);
+  --st-top: max(clamp(84px, 10vh, 108px), calc(var(--topnav-bottom, 0px) + 14px));
   --st-card: #101112;
   --st-card-2: #16181a;
   --st-line: rgba(255, 255, 255, 0.08);

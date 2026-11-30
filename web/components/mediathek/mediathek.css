@@ -2,7 +2,7 @@
 .fmt { position: relative; min-height: 100vh; color: #f1f5f9; padding-bottom: 48px; }
 .fmt-header {
   position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: max(clamp(84px, 9vh, 108px), calc(var(--topnav-bottom, 84px) + 18px)) clamp(16px, 3.2vw, 56px) 0;
+  padding: var(--page-top) clamp(16px, 3.2vw, 56px) 0;
 }
 .fmt-title { font-size: clamp(22px, 2.2vw, 30px); font-weight: 800; margin: 0 8px 0 0; }
 .fmt-search { position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 460px; }

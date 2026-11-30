@@ -16,7 +16,7 @@
   /* Top clearance must cover the fixed top bar's centered controls, whose
      bottom edge reaches (clamp(96px,13vh,154px) + 58px)/2 ≈ 106px on large
      screens — 104px left a 2px sliver of clickable nav over the heading. */
-  padding: clamp(84px, 9vh, 108px) clamp(16px, 2.6vw, 40px) 24px;
+  padding: var(--page-top) clamp(16px, 2.6vw, 40px) 24px;
   min-height: 100vh;
 }
 .livetv-topbar {
@@ -729,7 +729,7 @@
 .livetv-preview-play:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 .screen.livetv-shell { padding-inline: 16px; animation: none; transform: none; }
 .tv-drawer-scrim { display: none; }
-.tv-guide-workspace { --guide-channel-width: 260px; gap: 0; border-radius: 0; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: clamp(210px, 28dvh, 286px) minmax(0, 1fr); height: calc(100dvh - clamp(84px, 9vh, 108px) - 24px); min-height: 480px; flex: none; transition: grid-template-columns 240ms cubic-bezier(.2,.7,.2,1); }
+.tv-guide-workspace { --guide-channel-width: 260px; gap: 0; border-radius: 0; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: clamp(210px, 28dvh, 286px) minmax(0, 1fr); height: calc(100dvh - var(--page-top) - 24px); min-height: 480px; flex: none; transition: grid-template-columns 240ms cubic-bezier(.2,.7,.2,1); }
 .tv-guide-workspace.groups-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
 .tv-guide-workspace .livetv-cats { grid-column: 1; grid-row: 1 / 3; background: #080808; border: 0; border-inline-end: 1px solid #202020; border-radius: 0; padding: 8px 14px; position: static; max-height: none; height: 100%; }
 .tv-guide-workspace .livetv-cats { min-width: 0; overflow: hidden; }

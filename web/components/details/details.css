@@ -1407,7 +1407,7 @@
 }
 .details-drawer .detail-body {
   /* Sit just under the transparent topbar so more fits on one screen. */
-  padding-top: clamp(84px, 9vh, 108px);
+  padding-top: var(--page-top);
 }
 .details-drawer .detail-hero-content {
   min-height: clamp(420px, 54vh, 620px);

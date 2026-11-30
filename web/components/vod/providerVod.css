@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: clamp(84px, 9vh, 108px) clamp(16px, 2.6vw, 40px) 40px;
+  padding: var(--page-top) clamp(16px, 2.6vw, 40px) 40px;
   min-height: 100vh;
   color: #f1f5f9;
 }
@@ -32,8 +32,8 @@
 }
 .fvod-body { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 20px; align-items: start; }
 .fvod-categories {
-  position: sticky; top: clamp(84px, 9vh, 108px);
-  max-height: calc(100vh - clamp(84px, 9vh, 108px) - 24px); overflow-y: auto;
+  position: sticky; top: var(--page-top);
+  max-height: calc(100vh - var(--page-top) - 24px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 2px; padding-right: 6px;
 }
 .fvod-cat {
