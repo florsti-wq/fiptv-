@@ -162,8 +162,8 @@ export function SportHub({ games, events, eventsLoading, loading, sources, myTea
               <div className="hub-actions">
                 {hero.game ? (
                   <>
-                    {hero.game.state !== "post" && <button type="button" className="hub-btn primary" onClick={() => onOpenGame(hero.game!)}><Play size={16} /> Ansehen{sources[hero.game.id] ? ` · ${sources[hero.game.id].tv.length + sources[hero.game.id].addons.length}` : ""}</button>}
-                    <button type="button" className={`hub-btn ${hero.game.state === "post" ? "primary" : ""}`} onClick={() => onOpenGame(hero.game!)}><Info size={16} /> Spieldetails</button>
+                    {hero.game.state !== "post" && <button type="button" className="hub-btn hub-primary" onClick={() => onOpenGame(hero.game!)}><Play size={16} /> Ansehen{sources[hero.game.id] ? ` · ${sources[hero.game.id].tv.length + sources[hero.game.id].addons.length}` : ""}</button>}
+                    <button type="button" className={`hub-btn ${hero.game.state === "post" ? "hub-primary" : ""}`} onClick={() => onOpenGame(hero.game!)}><Info size={16} /> Spieldetails</button>
                     {[hero.game.home, hero.game.away].map((side) => {
                       const on = mineIds.has(side.id);
                       return <button key={side.id} type="button" className={`hub-btn ${on ? "active" : ""}`}
@@ -173,8 +173,8 @@ export function SportHub({ games, events, eventsLoading, loading, sources, myTea
                   </>
                 ) : hero.event ? (
                   <>
-                    {isLive(hero, now) && hero.event.channels[0] && <button type="button" className="hub-btn primary" onClick={() => onPlay(hero.event!.channels[0])}><Play size={16} /> Ansehen</button>}
-                    <button type="button" className={`hub-btn ${isLive(hero, now) ? "" : "primary"}`} onClick={() => onOpenEvent(hero.event!)}><Tv size={16} /> Alle Sender · {hero.event.channels.length}</button>
+                    {isLive(hero, now) && hero.event.channels[0] && <button type="button" className="hub-btn hub-primary" onClick={() => onPlay(hero.event!.channels[0])}><Play size={16} /> Ansehen</button>}
+                    <button type="button" className={`hub-btn ${isLive(hero, now) ? "" : "hub-primary"}`} onClick={() => onOpenEvent(hero.event!)}><Tv size={16} /> Alle Sender · {hero.event.channels.length}</button>
                   </>
                 ) : null}
               </div>

@@ -1,4 +1,4 @@
-.sp-screen{padding:clamp(84px,9vh,108px) clamp(16px,4vw,48px) 64px;color:#fff;background:var(--bg,#08090a);min-height:100%}
+.sp-screen{padding:max(clamp(84px,9vh,108px),calc(var(--topnav-bottom,84px) + 18px)) clamp(16px,4vw,48px) 64px;color:#fff;background:var(--bg,#08090a);min-height:100%}
 .sp-screen .spin{animation:arvio-spin 1s linear infinite}
 .sp-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
 .sp-head h1{font-size:28px;margin:0}
@@ -128,7 +128,7 @@
 .sp-card-foot.has { color: #22c55e; }
 /* fIPTV Sports-Hub im Stil von ARVIO 2.5 */
 .hub{display:flex;gap:18px;align-items:flex-start}
-.hub-rail{flex:0 0 206px;position:sticky;top:90px;max-height:calc(100vh - 110px);overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-bottom:20px}
+.hub-rail{flex:0 0 206px;position:sticky;top:calc(var(--topnav-bottom,84px) + 12px);max-height:calc(100vh - var(--topnav-bottom,84px) - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-bottom:20px}
 .hub-rail-label{color:#7c8191;font-size:10px;letter-spacing:1.2px;font-weight:600;text-transform:uppercase;margin:12px 0 4px 12px}
 .hub-rail-item{display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 10px 5px 8px;border-radius:10px;border:0;background:transparent;color:#fff;text-align:left;cursor:pointer;transition:background .14s,color .14s,transform .14s}
 .hub-rail-item>i{width:3px;height:22px;border-radius:2px;background:transparent;flex:0 0 3px}
@@ -167,12 +167,12 @@
 .hub-chans em{font-style:normal;color:#b4b8c4}
 .hub-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
 .hub-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.08);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:transform .15s,background .15s}
-.hub-btn.primary{background:#ff3b30;padding:0 18px}
+.hub-btn.hub-primary{background:#ff3b30;padding:0 18px}
 .hub-btn.active{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4)}
 .hub-btn:hover,.hub-btn:focus-visible{background:#fff;color:#0b0b0d;transform:scale(1.06);outline:none}
 .hub-progress{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden}
 .hub-progress i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ff8a65)}
-.hub-row{margin-top:12px;scroll-margin-top:100px}
+.hub-row{margin-top:12px;scroll-margin-top:calc(var(--topnav-bottom,84px) + 16px)}
 .hub-row h3{display:flex;align-items:center;font-size:17px;margin:0 0 2px 4px}
 .hub-row h3 small{color:#7c8191;font-size:13px;font-weight:400;margin-left:8px}
 .hub-cards{display:flex;gap:14px;overflow-x:auto;padding:10px 4px 12px;scroll-snap-type:x proximity}
