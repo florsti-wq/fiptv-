@@ -58,8 +58,10 @@ internal fun LiveTrackPickerOverlay(
     options: List<LiveTrackOption>,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
+    // fIPTV: zusätzliche Ton-Schalter (Sprache hervorheben, Nachtmodus) unter den Tonspuren
+    extras: List<LiveFxRow> = emptyList(),
 ) {
-    if (options.isEmpty()) return
+    if (options.isEmpty() && extras.isEmpty()) return
     val selectedIndex = options.indexOfFirst { it.selected }.coerceAtLeast(0)
     val firstFocus = remember { FocusRequester() }
     // A lazy list only attaches the rows it places, so the selected row is scrolled into view
@@ -134,6 +136,13 @@ internal fun LiveTrackPickerOverlay(
                         },
                     )
                 }
+                itemsIndexed(extras, key = { i, _ -> "fx$i" }) { i, fx ->
+                    TrackRow(
+                        option = LiveTrackOption(key = "fx$i", label = fx.label(), selected = fx.active()),
+                        modifier = if (options.isEmpty() && i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                        onPick = fx.onClick, // Fenster bleibt offen, Wert ändert sich sofort
+                    )
+                }
             }
         }
     }
@@ -185,3 +194,20 @@ private fun TrackRow(
         )
     }
 }
+
+/** fIPTV: Schalter-Zeile im Ton-Menü; [label] und [active] werden bei jeder Änderung neu gelesen. */
+internal class LiveFxRow(val label: () -> String, val active: () -> Boolean, val onClick: () -> Unit)
+
+/** fIPTV: Sprache hervorheben + Nachtmodus für das Ton-Menü in Live TV. */
+internal fun liveAudioFxRows(): List<LiveFxRow> = listOf(
+    LiveFxRow(
+        label = { "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.label() },
+        active = { com.arflix.tv.fiptv.player.FiptvDialogue.level > 0 },
+        onClick = { com.arflix.tv.fiptv.player.FiptvDialogue.cycle() },
+    ),
+    LiveFxRow(
+        label = { "Nachtmodus: " + if (com.arflix.tv.fiptv.FiptvNightMode.enabled) "An" else "Aus" },
+        active = { com.arflix.tv.fiptv.FiptvNightMode.enabled },
+        onClick = { com.arflix.tv.fiptv.FiptvNightMode.toggle() },
+    ),
+)

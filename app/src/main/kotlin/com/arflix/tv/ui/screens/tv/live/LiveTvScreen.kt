@@ -5403,8 +5403,8 @@ fun LiveTvScreen(
                                     aiAvailable = liveAiSubsSettings.enabled, aiSelected = false,
                                 ).size > 1
                             },
-                        onAudioClick = { audioPickerOpen = true }
-                            .takeIf { liveAudioOptions(liveTracks).size > 1 },
+                        // fIPTV: immer da – auch mit nur einer Tonspur gibt es Sprache hervorheben / Nachtmodus
+                        onAudioClick = { audioPickerOpen = true },
                         onOpenVariants = playingChannel?.takeIf { playingCatchupProgram == null }?.let { channel ->
                             {
                                 sourcesLoading = true
@@ -5739,6 +5739,7 @@ fun LiveTvScreen(
                     playingChannelId?.let { liveAudioChoices[it] = key }
                     applyLiveAudioChoice(exoPlayer, key)
                 },
+                extras = liveAudioFxRows(),
             )
         }
 

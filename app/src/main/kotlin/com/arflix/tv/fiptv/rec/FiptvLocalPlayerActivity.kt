@@ -11,6 +11,7 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -125,7 +126,24 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
                                 Box(Modifier.fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f)).height(4.dp).background(Color(0xFF5CE1E6)))
                             }
                         }
-                        Text("OK: Pause · ◀ ▶ 10 s · ▲ ▼ 1 min · Zurück: schließen", color = Color(0xFF888888), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text("OK: Pause · ◀ ▶ 10 s · ▲ ▼ 1 min · Menü-Taste: Ton · Zurück: schließen", color = Color(0xFF888888), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        // fIPTV: Ton-Schalter (Menü-Taste am Fernseher, Antippen am Handy)
+                        androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) },
+                                color = Color.White, fontSize = 13.sp,
+                                modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(8.dp))
+                                    .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { cycleAudioFx(dialogue = true); uiPoke = System.nanoTime() } }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            Text(
+                                "Nachtmodus: " + if (FiptvNightMode.enabled) "An" else "Aus",
+                                color = Color.White, fontSize = 13.sp,
+                                modifier = Modifier.background(Color(0x33FFFFFF), RoundedCornerShape(8.dp))
+                                    .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { cycleAudioFx(dialogue = false); uiPoke = System.nanoTime() } }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -134,6 +152,14 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
     }
 
     private var night: FiptvNightMode.Handle? = null
+
+    /** fIPTV: Sprache hervorheben weiterschalten bzw. Nachtmodus umschalten; Tonfilter neu anhängen. */
+    private fun cycleAudioFx(dialogue: Boolean) {
+        if (dialogue) com.arflix.tv.fiptv.player.FiptvDialogue.cycle() else FiptvNightMode.toggle()
+        val p = player ?: return
+        night?.release()
+        night = FiptvNightMode.attach(p)
+    }
 
     private fun togglePlay() {
         val p = player ?: return
@@ -155,6 +181,11 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(10_000); return true }
             KeyEvent.KEYCODE_DPAD_UP -> { seekBy(60_000); return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { seekBy(-60_000); return true }
+            KeyEvent.KEYCODE_MENU -> {
+                cycleAudioFx(dialogue = true)
+                android.widget.Toast.makeText(this, "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.label(), android.widget.Toast.LENGTH_SHORT).show()
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }

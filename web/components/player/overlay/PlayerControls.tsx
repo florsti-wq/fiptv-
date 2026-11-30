@@ -161,11 +161,10 @@ export function PlayerControlsBar({ activePanel, appleMobile, badges, bufPct, ca
               {badges.map((badge) => <span key={badge} className="player-quality">{badge}</span>)}
             </div>
             {!liveTv && (
-              <>
-                <button type="button" className={`player-icon-btn ${activePanel === "subtitles" ? "is-active" : ""}`} onClick={() => openPanel("subtitles")} aria-label={translateUi("Subtitles")} aria-expanded={activePanel === "subtitles"}><Subtitles size={20} /></button>
-                <button type="button" className={`player-icon-btn ${activePanel === "audio" ? "is-active" : ""}`} onClick={() => openPanel("audio")} aria-label={translateUi("Audio")} aria-expanded={activePanel === "audio"}><AudioLines size={20} /></button>
-              </>
+              <button type="button" className={`player-icon-btn ${activePanel === "subtitles" ? "is-active" : ""}`} onClick={() => openPanel("subtitles")} aria-label={translateUi("Subtitles")} aria-expanded={activePanel === "subtitles"}><Subtitles size={20} /></button>
             )}
+            {/* fIPTV: Ton-Menü auch in Live TV (Sprache hervorheben, Nachtmodus) */}
+            <button type="button" className={`player-icon-btn ${activePanel === "audio" ? "is-active" : ""}`} onClick={() => openPanel("audio")} aria-label={translateUi("Audio")} aria-expanded={activePanel === "audio"}><AudioLines size={20} /></button>
             <button type="button" className={`player-icon-btn ${activePanel === "sources" ? "is-active" : ""}`} onClick={() => openPanel("sources")} aria-label={translateUi("Sources")} aria-expanded={activePanel === "sources"}><Folder size={20} /></button>
             {canAdvance && <button type="button" className="player-icon-btn player-next-inline" onClick={playNextNow} aria-label={translateUi("Next episode")}><SkipForward size={20} /></button>}
             <button type="button" className={`player-icon-btn ${activePanel === "settings" ? "is-active" : ""}`} onClick={() => openPanel("settings")} aria-label={translateUi("Player settings")} aria-expanded={activePanel === "settings"}><Settings size={20} /></button>

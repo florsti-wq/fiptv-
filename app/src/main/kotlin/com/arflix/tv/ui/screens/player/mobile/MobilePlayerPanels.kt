@@ -632,6 +632,25 @@ fun MobileAudioTrackSheet(
                         }
                     }
 
+                    // fIPTV: Ton-Schalter direkt im Player
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SectionHeader("Ton")
+                    }
+                    item {
+                        NavRow(
+                            label = "Sprache hervorheben",
+                            meta = com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) },
+                            onClick = { com.arflix.tv.fiptv.player.FiptvDialogue.cycle() }
+                        )
+                    }
+                    item {
+                        ToggleRow(
+                            label = "Nachtmodus",
+                            checked = com.arflix.tv.fiptv.FiptvNightMode.enabled,
+                            onToggle = { com.arflix.tv.fiptv.FiptvNightMode.toggle() }
+                        )
+                    }
                     // Settings Section at the bottom
                     item {
                         Spacer(modifier = Modifier.height(6.dp))

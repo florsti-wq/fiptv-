@@ -4028,7 +4028,8 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                             Key.DirectionDown -> {
                                 when {
                                     subtitleMenuTab == 1 -> {
-                                        if (subtitleMenuIndex < audioTracks.size.coerceAtLeast(1) - 1) subtitleMenuIndex++
+                                        // fIPTV: unter den Tonspuren folgen „Sprache hervorheben“ und „Nachtmodus“
+                                        if (subtitleMenuIndex < audioTracks.size + 1) subtitleMenuIndex++
                                     }
                                     subtitlePanelFocus == 0 -> {
                                         if (subtitleLangIndex < subtitleGroups.size) subtitleLangIndex++
@@ -4077,7 +4078,11 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                                 true
                             }
                             Key.Enter, Key.DirectionCenter -> {
-                                if (subtitleMenuTab == 1) {
+                                if (subtitleMenuTab == 1 && subtitleMenuIndex >= audioTracks.size) {
+                                    // fIPTV: Ton-Schalter – Menü bleibt offen, Wirkung sofort
+                                    if (subtitleMenuIndex == audioTracks.size) com.arflix.tv.fiptv.player.FiptvDialogue.cycle()
+                                    else com.arflix.tv.fiptv.FiptvNightMode.toggle()
+                                } else if (subtitleMenuTab == 1) {
                                     audioTracks.getOrNull(subtitleMenuIndex)?.let { track ->
                                         userPickedAudioForStream = true
                                         applyAudioTrackSelection(exoPlayer, track, audioTracks)?.let {
@@ -6605,6 +6610,25 @@ private fun SubtitleMenu(
                                     )
                                 }
                             }
+                            // fIPTV: Ton-Schalter direkt im Player
+                            item(key = "fiptv_dialogue") {
+                                TrackMenuItem(
+                                    label = "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) },
+                                    subtitle = "Dialoge lauter, Musik und Effekte leiser",
+                                    isSelected = com.arflix.tv.fiptv.player.FiptvDialogue.level > 0,
+                                    isFocused = focusedIndex == audioTracks.size,
+                                    onClick = { com.arflix.tv.fiptv.player.FiptvDialogue.cycle() }
+                                )
+                            }
+                            item(key = "fiptv_night") {
+                                TrackMenuItem(
+                                    label = "Nachtmodus: " + if (com.arflix.tv.fiptv.FiptvNightMode.enabled) "An" else "Aus",
+                                    subtitle = "Laute und leise Stellen angleichen",
+                                    isSelected = com.arflix.tv.fiptv.FiptvNightMode.enabled,
+                                    isFocused = focusedIndex == audioTracks.size + 1,
+                                    onClick = { com.arflix.tv.fiptv.FiptvNightMode.toggle() }
+                                )
+                            }
                         }
                     }
                 }
@@ -6920,6 +6944,21 @@ private fun SubtitleMenu(
                                     isSelected = index == selectedAudioIndex,
                                     onClick = { onSelectAudio(track) }
                                 )
+                                if (index == audioTracks.lastIndex) {
+                                    // fIPTV: Ton-Schalter
+                                    MobileTrackItem(
+                                        name = "Sprache hervorheben: " + com.arflix.tv.fiptv.player.FiptvDialogue.level.let { com.arflix.tv.fiptv.player.FiptvDialogue.label(it) },
+                                        description = "Dialoge lauter, Musik und Effekte leiser",
+                                        isSelected = com.arflix.tv.fiptv.player.FiptvDialogue.level > 0,
+                                        onClick = { com.arflix.tv.fiptv.player.FiptvDialogue.cycle() }
+                                    )
+                                    MobileTrackItem(
+                                        name = "Nachtmodus: " + if (com.arflix.tv.fiptv.FiptvNightMode.enabled) "An" else "Aus",
+                                        description = "Laute und leise Stellen angleichen",
+                                        isSelected = com.arflix.tv.fiptv.FiptvNightMode.enabled,
+                                        onClick = { com.arflix.tv.fiptv.FiptvNightMode.toggle() }
+                                    )
+                                }
                                 // Divider between items
                                 if (index < audioTracks.lastIndex) {
                                     Box(

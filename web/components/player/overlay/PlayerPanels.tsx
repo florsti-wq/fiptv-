@@ -10,6 +10,7 @@ import type { RemuxAudioTrack } from "@/lib/remux";
 import type { PlaybackGroups } from "@/lib/sourceRank";
 import type { PlaybackHandle, PlaybackTracks } from "@/lib/player";
 import { useTranslation } from "@/lib/i18n";
+import { FiptvAudioFxRows } from "./FiptvAudioFxRows";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 
 /** The side panel: sources, audio, subtitles and playback settings. */
@@ -85,6 +86,7 @@ export function PlayerSidePanel({ activePanel, activeSubtitle, aiAvailable, aiEr
               ) : (
                 <p className="player-panel-empty">{translateUi("This source plays its default audio track — no other selectable tracks were found.")}</p>
               )}
+              <FiptvAudioFxRows />
             </div>
           )}
 
