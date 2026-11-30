@@ -153,10 +153,21 @@ fun SportScreen(
                 Spacer(Modifier.width(12.dp))
                 Pill("Erneut versuchen", false, { viewModel.retry() }, small = true)
             }
-            state.loading -> Text("Wird geladen …", color = Muted, fontSize = 15.sp)
+            state.loading && view != SportView.Hub -> Text("Wird geladen …", color = Muted, fontSize = 15.sp)
         }
 
-        if (!state.loading && state.error == null) {
+        if (view == SportView.Hub && state.error == null) {
+            // fIPTV Sports-Hub im Stil von ARVIO 2.5
+            SportHubPage(
+                state = state,
+                isTouch = isTouch,
+                onOpenGame = { viewModel.open(SportView.Sources(it)) },
+                onDetails = { viewModel.open(SportView.Match(it.league, it.id)) },
+                onFollow = { viewModel.toggleFollow(it) },
+                onOpenEvent = { viewModel.open(SportView.Event(it)) },
+                onPlayChannel = onPlayChannel,
+            )
+        } else if (!state.loading && state.error == null) {
             if (view is SportView.League && view.tab == 2) {
                 TeamGrid(state.teams, state, onOpen = { viewModel.open(SportView.Team(it)) }, onFollow = { viewModel.toggleFollow(it) }, isTouch = isTouch)
             } else {
@@ -204,6 +215,7 @@ fun SportScreen(
                         }
                         is SportView.Team -> teamItems(view.team, state, viewModel)
                         is SportView.Match -> state.detail?.let { matchDetailItems(it) }
+                        is SportView.Event -> eventItems(view.event, context, onPlayChannel)
                     }
                 }
             }
@@ -211,7 +223,47 @@ fun SportScreen(
     }
 }
 
-// ---------- Sports-Hub ----------
+// ---------- Sendung aus dem TV-Programm: alle Sender ----------
+
+private fun LazyListScope.eventItems(ev: SportGuideEvent, context: android.content.Context, onPlayChannel: (com.arflix.tv.data.model.IptvChannel) -> Unit) {
+    val now = System.currentTimeMillis()
+    val live = ev.isLive(now)
+    item(key = "ev-head") {
+        Column(Modifier.padding(bottom = 6.dp)) {
+            Text(ev.sport.label.uppercase(), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(ev.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("${SportRepository.formatDay(ev.startMs)} · ${SportRepository.formatTime(ev.startMs)}–${SportRepository.formatTime(ev.endMs)}" +
+                if (live) " · läuft gerade" else "", color = if (live) LiveRed else Muted, fontSize = 14.sp)
+            ev.programme.description?.takeIf { it.isNotBlank() }?.let {
+                Text(it, color = Muted, fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+    item(key = "ev-sec") { Section("Auf ${ev.channels.size} ${if (ev.channels.size == 1) "Sender" else "Sendern"}", com.arflix.tv.fiptv.FiptvIcons.OnTv) }
+    items(ev.channels, key = { "evc_" + it.id }) { ch ->
+        FocusCard(onClick = {
+            if (live) onPlayChannel(ch)
+            else {
+                val set = com.arflix.tv.fiptv.reminders.FiptvReminders.toggle(context,
+                    com.arflix.tv.fiptv.reminders.FiptvReminder(ch.id, ch.name, ev.programme.title, ev.startMs, ev.endMs))
+                android.widget.Toast.makeText(context, if (set) "Gemerkt: ${ev.title} – Hinweis kommt kurz vorher" else "Erinnerung entfernt",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) { Logo(ch.logo, 40) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(ch.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ch.group.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                Text(if (live) "● LIVE ansehen" else "Erinnern", color = if (live) LiveRed else Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ---------- Sports-Hub (alte Ansicht, nicht mehr verwendet) ----------
 
 private enum class HubDay(val label: String) { YESTERDAY("Gestern"), TODAY("Heute"), TOMORROW("Morgen"), LATER("Weitere Tage") }
 

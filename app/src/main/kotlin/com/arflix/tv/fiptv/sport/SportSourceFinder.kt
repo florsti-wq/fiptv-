@@ -182,6 +182,45 @@ class SportSourceFinder @Inject constructor(
         list
     }
 
+    // ---------- Sports-Hub: alle Sport-Übertragungen im Programmführer ----------
+
+    private var guideEventsKey: String? = null
+    private var guideEventsAt = 0L
+    private var guideEventsCache: List<SportGuideEvent> = emptyList()
+
+    /**
+     * Sport-Sendungen (alle Sportarten) von gestern bis in drei Tagen. Fußballspiele, die
+     * schon von ESPN im Hub stehen ([games]), werden nicht doppelt gezeigt.
+     */
+    suspend fun guideEvents(games: List<SportMatch>, force: Boolean = false): List<SportGuideEvent> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val zone = java.time.ZoneId.systemDefault()
+        val from = java.time.LocalDate.now(zone).minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = now + 4 * 24 * 3600_000L
+        val key = games.size.toString() + "|" + (now / (10 * 60_000L))
+        if (!force && key == guideEventsKey && now - guideEventsAt < 10 * 60_000L) return@withContext guideEventsCache
+        val keyed = games.map { Triple(it.startMs, keywords(it.home.team), keywords(it.away.team)) }
+        val ids = runCatching { iptv.cachedGuideChannelIds(from, to) }.getOrDefault(emptySet())
+        val list = runCatching {
+            collectSportGuideEvents(
+                visitLabels = { v -> iptv.visitStoredChannelLabels(null, v) },
+                visitGuide = { set, a, b, v -> iptv.visitCachedGuideWindow(set, a, b, v) },
+                channelsByIds = { iptv.pagedChannelsByIds(it) },
+                guideChannelIds = ids,
+                from = from, to = to,
+                skip = { sport, p ->
+                    sport == HubSport.FOOTBALL && norm(p.title).let { t ->
+                        keyed.any { (start, h, a) ->
+                            kotlin.math.abs(p.startUtcMillis - start) < 3 * 3600_000L && (h.any { has(t, it) } || a.any { has(t, it) })
+                        }
+                    }
+                },
+            )
+        }.getOrDefault(emptyList())
+        guideEventsKey = key; guideEventsAt = now; guideEventsCache = list
+        list
+    }
+
     // ---------- Stremio ----------
 
     private suspend fun findAddons(games: List<SportMatch>, now: Long): Map<String, List<SportsAddonEvent>> {

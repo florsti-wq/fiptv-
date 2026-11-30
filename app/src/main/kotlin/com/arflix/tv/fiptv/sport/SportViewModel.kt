@@ -41,6 +41,8 @@ sealed interface SportView {
     data class Wrestling(val tab: Int = 0) : SportView
     data class Team(val team: SportTeam) : SportView
     data class Match(val league: SportLeague, val eventId: String) : SportView
+    /** Sport-Sendung aus dem TV-Programm (Sports-Hub): alle Sender */
+    data class Event(val event: SportGuideEvent) : SportView
 }
 
 /** Übersicht je gefolgtem Team */
@@ -52,6 +54,9 @@ data class SportUiState(
     val hubGames: List<SportMatch> = emptyList(),
     val sources: Map<String, GameSources> = emptyMap(),
     val sourcesLoading: Boolean = false,
+    /** Sports-Hub: Sport-Sendungen aller Sportarten aus dem TV-Programm */
+    val hubEvents: List<SportGuideEvent> = emptyList(),
+    val hubEventsLoading: Boolean = false,
     /** aufgelöste Stremio-Streams je Addon-Ereignis */
     val addonStreams: Map<String, List<com.arflix.tv.data.repository.SportsAddonStream>> = emptyMap(),
     val resolvingAddon: String? = null,
@@ -118,6 +123,7 @@ class SportViewModel @Inject constructor(
                     is SportView.Wrestling -> false
                     is SportView.Team -> s.matches.any { it.isLive }
                     is SportView.Match -> s.detail?.match?.isLive == true
+                    is SportView.Event -> false
                 }
                 if (live && job?.isActive != true) load(quiet = true)
             }
@@ -203,6 +209,7 @@ class SportViewModel @Inject constructor(
                             .take(140)
                         _state.update { it.copy(hubGames = hub) }
                         findSources(hub.filter { !it.isFinished }.take(80), force = quiet)
+                        loadGuideEvents(hub, force = quiet)
                     }
                     is SportView.Sources -> {
                         if (_state.value.sources[view.match.id] == null) findSources(listOf(view.match))
@@ -258,6 +265,7 @@ class SportViewModel @Inject constructor(
                         val d = SportRepository.matchDetail(view.league, view.eventId)
                         _state.update { it.copy(detail = d) }
                     }
+                    is SportView.Event -> Unit
                 }
                 _state.update { it.copy(loading = false) }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -287,6 +295,22 @@ class SportViewModel @Inject constructor(
                 _state.update { it.copy(sources = it.sources + found) }
             } finally {
                 _state.update { it.copy(sourcesLoading = false) }
+            }
+        }
+    }
+
+    private var guideJob: Job? = null
+
+    private fun loadGuideEvents(games: List<SportMatch>, force: Boolean) {
+        if (guideJob?.isActive == true && !force) return
+        guideJob?.cancel()
+        if (_state.value.hubEvents.isEmpty()) _state.update { it.copy(hubEventsLoading = true) }
+        guideJob = viewModelScope.launch {
+            try {
+                val list = sourceFinder.guideEvents(games, force)
+                _state.update { it.copy(hubEvents = list) }
+            } finally {
+                _state.update { it.copy(hubEventsLoading = false) }
             }
         }
     }
