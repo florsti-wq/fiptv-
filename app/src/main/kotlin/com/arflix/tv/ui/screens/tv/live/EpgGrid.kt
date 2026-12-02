@@ -168,7 +168,8 @@ fun EpgGrid(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val pxPerMin = if (compact) 96f / 30f else LiveDims.EpgPxPerMinute.toFloat()
+    // fIPTV: Zoom des Zeitrasters (Programmführer-Zoom)
+    val pxPerMin = com.arflix.tv.fiptv.live.FiptvGuideView.pxPerMin(compact, if (compact) 96f / 30f else LiveDims.EpgPxPerMinute.toFloat())
     val selectedChannelFocusRequester = remember { FocusRequester() }
     val firstChannelFocusRequester = remember { FocusRequester() }
     val headerHeight = if (compact) 32.dp else 28.dp
@@ -208,11 +209,15 @@ fun EpgGrid(
 
     val pastWindowMinutes = if (compact) CompactEpgPastWindowMinutes else EpgPastWindowMinutes
     val futureWindowMinutes = if (compact) CompactEpgFutureWindowMinutes else EpgFutureWindowMinutes
-    val windowStartMillis = remember(clockTickMillis, pastWindowMinutes) {
-        roundedGuideWindowStart(clockTickMillis, pastWindowMinutes)
+    // fIPTV: anderer Tag (1–6) zeigt den ganzen Tag ab 0 Uhr
+    val fiptvDay = com.arflix.tv.fiptv.live.FiptvGuideView.day
+    val windowStartMillis = remember(clockTickMillis, pastWindowMinutes, fiptvDay) {
+        if (fiptvDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvDay)
+        else roundedGuideWindowStart(clockTickMillis, pastWindowMinutes)
     }
-    val windowEndMillis = remember(windowStartMillis, futureWindowMinutes) {
-        windowStartMillis + (pastWindowMinutes + futureWindowMinutes) * 60L * 1000L
+    val windowEndMillis = remember(windowStartMillis, futureWindowMinutes, fiptvDay) {
+        if (fiptvDay > 0) windowStartMillis + 24L * 3_600_000L
+        else windowStartMillis + (pastWindowMinutes + futureWindowMinutes) * 60L * 1000L
     }
     val slotCount = remember(windowStartMillis, windowEndMillis) {
         (((windowEndMillis - windowStartMillis) / 60_000L) / 30L).toInt().coerceAtLeast(1)

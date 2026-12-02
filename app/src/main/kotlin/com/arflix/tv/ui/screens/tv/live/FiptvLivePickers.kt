@@ -384,3 +384,32 @@ internal fun FiptvJumpPicker(channel: EnrichedChannel, days: Int, onPick: (Long)
         }
     }
 }
+
+/** fIPTV (wie mtivi): Programmführer für einen der nächsten 7 Tage. */
+@Composable
+internal fun FiptvGuideDayPicker(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    PickerFrame(
+        title = "Programm: Tag wählen",
+        hint = "Der Programmführer zeigt den gewählten Tag ab 0 Uhr. „Heute“ springt zurück zur aktuellen Zeit. Wie viele Tage es gibt, hängt von deinen Programmdaten ab.",
+        onDismiss = onDismiss,
+    ) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(7) { d ->
+                PickerRow(
+                    com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d),
+                    if (d == com.arflix.tv.fiptv.live.FiptvGuideView.day) "gewählt" else "",
+                    focusRequester = if (d == 0) first else null,
+                ) {
+                    com.arflix.tv.fiptv.live.FiptvGuideView.setDay(d)
+                    if (d > 0) android.widget.Toast.makeText(ctx, "Programm für " + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d) +
+                        " – zurück: Menü-Taste → Tag wählen → Heute", android.widget.Toast.LENGTH_LONG).show()
+                    onDismiss()
+                }
+            }
+            item { PickerRow("Abbrechen") { onDismiss() } }
+        }
+    }
+}

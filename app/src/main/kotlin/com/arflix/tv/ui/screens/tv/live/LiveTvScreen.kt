@@ -1682,14 +1682,16 @@ fun LiveTvScreen(
     // The loaded window is much wider than the grid, so a 15-minute anchor is
     // enough while the lightweight clock tick still updates live progress.
     val guideQueryBucket = guideClockMillis / (15L * 60_000L)
-    LaunchedEffect(currentProfile?.id, guideQueryIds, guideQueryBucket) {
+    val fiptvGuideDay = com.arflix.tv.fiptv.live.FiptvGuideView.day
+    LaunchedEffect(currentProfile?.id, guideQueryIds, guideQueryBucket, fiptvGuideDay) {
         val ids = guideQueryIds
         if (ids.isEmpty()) {
             return@LaunchedEffect
         }
         val queryAnchor = guideQueryBucket * 15L * 60_000L
-        val start = queryAnchor - VisibleGuidePastWindowMs
-        val end = queryAnchor + VisibleGuideFutureWindowMs
+        // fIPTV: anderer Tag im Programmführer – ganzen Tag laden
+        val start = if (fiptvGuideDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) - 3_600_000L else queryAnchor - VisibleGuidePastWindowMs
+        val end = if (fiptvGuideDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) + 25L * 3_600_000L else queryAnchor + VisibleGuideFutureWindowMs
         val startedAt = System.currentTimeMillis()
         val indexed = withContext(Dispatchers.IO) {
             viewModel.iptvRepository.indexedGuideWindow(ids, start, end)
@@ -2355,6 +2357,8 @@ fun LiveTvScreen(
     var audioPickerOpen by remember { mutableStateOf(false) }
     // fIPTV (wie mtivi): Spielinfos im Player – Titel und Beginn der laufenden Sendung
     var fiptvMatchPanel by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    var fiptvDayPickerOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { com.arflix.tv.fiptv.live.FiptvGuideView.init(context) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourcesFailed by remember { mutableStateOf(false) }
     var sourcesVariants by remember { mutableStateOf<List<EnrichedChannel>>(emptyList()) }
@@ -4372,6 +4376,13 @@ fun LiveTvScreen(
                     fiptvJumpPickerFor = ch
                 }, label = "Zu Uhrzeit zurückspringen …"))
             }
+            add(ChannelMenuAction(0, androidx.compose.material.icons.Icons.Filled.DateRange, {
+                channelMenu = null
+                fiptvDayPickerOpen = true
+            }, label = "Programm: Tag wählen (" + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(com.arflix.tv.fiptv.live.FiptvGuideView.day) + ")"))
+            add(ChannelMenuAction(0, androidx.compose.material.icons.Icons.Filled.Search, {
+                com.arflix.tv.fiptv.live.FiptvGuideView.cycleZoom()
+            }, label = "Programmführer-Zoom: " + com.arflix.tv.fiptv.live.FiptvGuideView.zoomLabel()))
             add(ChannelMenuAction(0, androidx.compose.material.icons.Icons.Filled.Add, {
                 channelMenu = null
                 fiptvGroupPickerFor = fiptvChannelById(menu.channelId)
@@ -5820,6 +5831,7 @@ fun LiveTvScreen(
                 onDismiss = { fiptvJumpPickerFor = null },
             )
         }
+        if (fiptvDayPickerOpen) FiptvGuideDayPicker(onDismiss = { fiptvDayPickerOpen = false })
         fiptvOffsetPickerFor?.let { ch ->
             FiptvEpgOffsetPicker(channel = ch, onDismiss = { fiptvOffsetPickerFor = null })
         }
