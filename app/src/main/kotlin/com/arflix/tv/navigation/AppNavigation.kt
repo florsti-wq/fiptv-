@@ -967,6 +967,14 @@ fun AppNavigation(
     // fIPTV: Tor-Hinweise für gefolgte Teams (nicht im Kinderprofil)
     com.arflix.tv.fiptv.sport.FiptvGoalAlertHost(enabled = !isKidsProfile)
     com.arflix.tv.fiptv.FiptvSleepWarning()
+    // fIPTV: aktuelle Seite fürs Beenden-Protokoll
+    androidx.compose.runtime.DisposableEffect(navController) {
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, _ ->
+            com.arflix.tv.fiptv.FiptvExitLog.screen(d.route?.substringBefore('/')?.substringBefore('?') ?: "?")
+        }
+        navController.addOnDestinationChangedListener(l)
+        onDispose { navController.removeOnDestinationChangedListener(l) }
+    }
     com.arflix.tv.fiptv.FiptvTitleWordsDialog()
     com.arflix.tv.fiptv.FiptvDlnaDialog()
     com.arflix.tv.fiptv.FiptvTrailerMixHost(onOpenDetails = { type, id -> navController.navigate(Screen.Details.createRoute(type, id)) })

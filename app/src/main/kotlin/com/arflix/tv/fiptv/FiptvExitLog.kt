@@ -59,22 +59,74 @@ object FiptvExitLog {
                     }
             }
         } else if (lastBeat > 0 && !clean) {
-            entries += JSONObject().put("t", lastBeat).put("reason", "Unerwartet beendet (Grund auf diesem Gerät nicht lesbar)")
-                .put("after", ((lastBeat - lastStart) / 1000L).coerceAtLeast(0)).put("ver", lastVersion)
+            // Ohne Systemgrund: selbst gemessene Werte kurz vor dem Ende und ein evtl. Programmfehler
+            val crash = ctx.getSharedPreferences("arvio_crash_store", Context.MODE_PRIVATE)
+            val crashAt = crash.getLong("last_crash_time", 0L)
+            val javaCrash = crashAt in (lastStart - 1_000L)..(lastBeat + 30_000L)
+            val trimLevel = p.getInt("trim", -1)
+            val trimAt = p.getLong("trimAt", 0L)
+            val low = p.getBoolean("low", false)
+            val reason = when {
+                javaCrash -> "Absturz (Programmfehler): " + crash.getString("last_crash_msg", "").orEmpty().take(120)
+                low || (trimLevel >= 15 && trimAt >= lastStart) -> "Wahrscheinlich vom System beendet – Speicher knapp"
+                else -> "Unerwartet beendet – kein Programmfehler, vermutlich vom System beendet"
+            }
+            entries += JSONObject().put("t", if (javaCrash) crashAt else lastBeat).put("reason", reason)
+                .put("after", (((if (javaCrash) crashAt else lastBeat) - lastStart) / 1000L).coerceAtLeast(0)).put("ver", lastVersion)
+                .put("desc", "Letzte Messung: frei ${p.getInt("avail", -1)} MB von ${p.getInt("total", -1)} MB" +
+                    (if (low) " (System meldet: knapp)" else "") +
+                    ", fIPTV ${p.getInt("heap", -1)} MB Java + ${p.getInt("native", -1)} MB nativ" +
+                    (if (trimLevel >= 0 && trimAt >= lastStart) ", Speicherwarnung Stufe $trimLevel ${((trimAt - lastStart) / 1000L)} s nach Start" else ", keine Speicherwarnung") +
+                    (p.getString("screen", null)?.let { ", zuletzt: $it" } ?: ""))
         }
         // Start vermerken (mit Hinweis, ob es der erste Start nach einem Update ist)
         val updated = lastVersion != 0 && lastVersion != BuildConfig.VERSION_CODE
         if (updated) entries += JSONObject().put("t", now).put("reason", "Update installiert: ${BuildConfig.VERSION_NAME}").put("ver", BuildConfig.VERSION_CODE)
         save(ctx, entries)
-        p.edit().putLong("start", now).putInt("version", BuildConfig.VERSION_CODE).putBoolean("clean", false).putLong("beat", now).apply()
+        p.edit().putLong("start", now).putInt("version", BuildConfig.VERSION_CODE).putBoolean("clean", false).putLong("beat", now)
+            .remove("trim").remove("trimAt").remove("screen").putBoolean("low", false).apply()
+        runCatching { ctx.registerComponentCallbacks(trimCallback) }
+        measure()
         beat()
     }
 
     private fun beat() {
         handler.postDelayed({
-            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putLong("beat", System.currentTimeMillis())?.apply()
+            measure()
             beat()
-        }, 10_000L)
+        }, 5_000L)
+    }
+
+    /** Lebenszeichen mit Speicherwerten (für Geräte ohne Systemgrund) */
+    private fun measure() {
+        val ctx = app ?: return
+        runCatching {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+            val rt = Runtime.getRuntime()
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("beat", System.currentTimeMillis())
+                .putInt("avail", (mi.availMem / 1_048_576L).toInt())
+                .putInt("total", (mi.totalMem / 1_048_576L).toInt())
+                .putBoolean("low", mi.lowMemory)
+                .putInt("heap", ((rt.totalMemory() - rt.freeMemory()) / 1_048_576L).toInt())
+                .putInt("native", (android.os.Debug.getNativeHeapAllocatedSize() / 1_048_576L).toInt())
+                .apply()
+        }
+    }
+
+    /** Wo man gerade ist (z. B. „Live TV“), für das Protokoll */
+    fun screen(name: String) {
+        app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putString("screen", name)?.apply()
+    }
+
+    private val trimCallback = object : android.content.ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("trim", level)?.putLong("trimAt", System.currentTimeMillis())?.commit()
+        }
+        override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() { onTrimMemory(80) }
     }
 
     /** Sauberes Ende (App geschlossen/im Hintergrund) */
