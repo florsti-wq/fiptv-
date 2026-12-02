@@ -968,6 +968,8 @@ fun AppNavigation(
     com.arflix.tv.fiptv.sport.FiptvGoalAlertHost(enabled = !isKidsProfile)
     com.arflix.tv.fiptv.FiptvSleepWarning()
     com.arflix.tv.fiptv.FiptvTitleWordsDialog()
+    com.arflix.tv.fiptv.FiptvDlnaDialog()
+    com.arflix.tv.fiptv.FiptvTrailerMixHost(onOpenDetails = { type, id -> navController.navigate(Screen.Details.createRoute(type, id)) })
 
     // fIPTV: Hinweis kurz vor gemerkten Sendungen (nicht im Kinderprofil)
     com.arflix.tv.fiptv.reminders.FiptvReminderHost(enabled = !isKidsProfile) { channelId ->

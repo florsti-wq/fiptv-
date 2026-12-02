@@ -235,6 +235,7 @@ import com.arflix.tv.cast.CastManager
 import com.arflix.tv.cast.CastManagerEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.Download
@@ -4783,6 +4784,19 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.padding(bottom = if (endsAtTime.value.isNotBlank() || !isTouchDevice) 4.dp else 0.dp)
                                 ) {
+                                    // fIPTV (wie mtivi): an Smart-TV im Heimnetz senden (DLNA)
+                                    Box(
+                                        modifier = Modifier.size(36.dp).clip(CircleShape).clickable {
+                                            uiState.selectedStreamUrl?.let { u ->
+                                                if (!playerReleased) exoPlayer.pause()
+                                                com.arflix.tv.fiptv.FiptvDlna.request = Triple(u, uiState.title, if (u.contains(".m3u8")) "application/x-mpegURL" else "video/mp4")
+                                            }
+                                        },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(imageVector = Icons.Default.Tv, contentDescription = "Auf Fernseher streamen (DLNA)",
+                                            tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
+                                    }
                                     if (castDeviceName != null) {
                                         androidx.tv.material3.Text(
                                             text = castDeviceName,

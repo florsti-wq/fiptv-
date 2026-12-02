@@ -2358,6 +2358,12 @@ fun LiveTvScreen(
     // fIPTV (wie mtivi): Spielinfos im Player – Titel und Beginn der laufenden Sendung
     var fiptvMatchPanel by remember { mutableStateOf<Pair<String, Long>?>(null) }
     var fiptvDayPickerOpen by remember { mutableStateOf(false) }
+    // fIPTV: Chromecast für Live TV (Handy)
+    val fiptvCastManager = remember(context) {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, com.arflix.tv.cast.CastManagerEntryPoint::class.java).castManager()
+    }
+    var fiptvCastPending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val fiptvCastState by fiptvCastManager.castState.collectAsState()
     LaunchedEffect(Unit) { com.arflix.tv.fiptv.live.FiptvGuideView.init(context) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourcesFailed by remember { mutableStateOf(false) }
@@ -3309,6 +3315,17 @@ fun LiveTvScreen(
         com.arflix.tv.fiptv.player.FiptvPicture.init(context)
         val cleanup = com.arflix.tv.fiptv.player.FiptvPicture.attachFrameRate(activity, exoPlayer)
         onDispose { cleanup() }
+    }
+    LaunchedEffect(fiptvCastState, fiptvCastPending) {
+        val pending = fiptvCastPending ?: return@LaunchedEffect
+        if (fiptvCastState is com.arflix.tv.cast.CastManager.CastState.Casting) {
+            // Chromecast kann kein reines MPEG-TS: bei Xtream-Sendern die HLS-Variante nehmen
+            val url = pending.first.replace(Regex("(/live/[^?]+?)\\.ts(\\?|$)"), "$1.m3u8$2")
+            exoPlayer.pause()
+            fiptvCastManager.loadMedia(url = url, title = pending.second, imageUrl = null,
+                mimeType = if (url.contains(".m3u8")) "application/x-mpegURL" else "video/mp2t", positionMs = 0L)
+            fiptvCastPending = null
+        }
     }
     LaunchedEffect(com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) {
         if (!com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) activity?.let { runCatching { com.arflix.tv.util.FrameRateUtils.restoreOriginalMode(it) } }
@@ -5763,7 +5780,28 @@ fun LiveTvScreen(
                     playingChannelId?.let { liveAudioChoices[it] = key }
                     applyLiveAudioChoice(exoPlayer, key)
                 },
-                extras = liveAudioFxRows() + run {
+                extras = liveAudioFxRows() + listOfNotNull(
+                    // fIPTV (wie mtivi): Sender auf Smart-TV (DLNA) oder Chromecast senden – nur am Handy
+                    (lastPreparedStreamUrl ?: playingChannel?.streamUrl)?.takeIf { isTouchDevice }?.let { u ->
+                        LiveFxRow(label = { "Auf Fernseher streamen (DLNA)" }, active = { false }, onClick = {
+                            audioPickerOpen = false
+                            exoPlayer.pause()
+                            com.arflix.tv.fiptv.FiptvDlna.request = Triple(u, playingChannel?.name.orEmpty(), "video/mp2t")
+                        })
+                    },
+                    (lastPreparedStreamUrl ?: playingChannel?.streamUrl)?.takeIf { isTouchDevice }?.let { u ->
+                        LiveFxRow(label = { "Auf Chromecast streamen" }, active = { false }, onClick = {
+                            audioPickerOpen = false
+                            fiptvCastPending = u to playingChannel?.name.orEmpty()
+                            runCatching {
+                                fiptvCastManager.initialize(isMobile = true)
+                                val dialog = androidx.mediarouter.app.MediaRouteChooserDialog(context)
+                                dialog.routeSelector = fiptvCastManager.getRouteSelector()
+                                dialog.show()
+                            }
+                        })
+                    },
+                ) + run {
                     val g = actionGuideNowNext[playingChannelId] ?: state.snapshot.nowNext[playingChannelId]
                     val now = g?.now
                     if (now != null && com.arflix.tv.fiptv.sport.FiptvLiveMatchInfo.looksLikeSport(now.title, playingChannel?.name)) listOf(

@@ -30,7 +30,7 @@ object FiptvGuideView {
         zoom = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("zoom", 2).coerceIn(0, zoomPx.lastIndex)
     }
 
-    fun setDay(d: Int) { day = d.coerceIn(0, 6) }
+    fun chooseDay(d: Int) { day = d.coerceIn(0, 6) }
     fun cycleZoom() {
         zoom = (zoom + 1) % zoomPx.size
         app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("zoom", zoom)?.apply()

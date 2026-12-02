@@ -96,6 +96,9 @@ fun VodScreen(
                 Pill("Filme", !state.series, { viewModel.setSeries(false) }, Modifier.focusRequester(firstFocus))
                 Pill("Serien", state.series, { viewModel.setSeries(true) })
             }
+            Spacer(Modifier.height(8.dp))
+            // fIPTV (wie mtivi): Trailer nach Stimmung
+            Pill("🎬 Trailer-Mix", false, { com.arflix.tv.fiptv.FiptvTrailerMixBus.open = true })
             if (state.accounts.size > 1) {
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

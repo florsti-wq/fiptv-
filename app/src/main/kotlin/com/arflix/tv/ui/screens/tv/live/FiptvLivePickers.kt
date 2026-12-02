@@ -403,7 +403,7 @@ internal fun FiptvGuideDayPicker(onDismiss: () -> Unit) {
                     if (d == com.arflix.tv.fiptv.live.FiptvGuideView.day) "gewählt" else "",
                     focusRequester = if (d == 0) first else null,
                 ) {
-                    com.arflix.tv.fiptv.live.FiptvGuideView.setDay(d)
+                    com.arflix.tv.fiptv.live.FiptvGuideView.chooseDay(d)
                     if (d > 0) android.widget.Toast.makeText(ctx, "Programm für " + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d) +
                         " – zurück: Menü-Taste → Tag wählen → Heute", android.widget.Toast.LENGTH_LONG).show()
                     onDismiss()
