@@ -1,3 +1,4 @@
+import { incognitoEnabled } from "./fiptvPlayerExtras";
 import { repairIptvPlaylistIds } from "./iptvPlaylistIdentity";
 import { exportResumeJson, mergeResumeJson, mergeResumeLists } from "./fiptvResume";
 import type { AuthClient } from "./auth";
@@ -2132,7 +2133,7 @@ export async function saveProgress(
   addons: InstalledAddon[] = [],
   options: SaveProgressOptions = {}
 ) {
-  if (!auth.session || isLiveStreamOrSportsItem(entry, addons)) return;
+  if (!auth.session || isLiveStreamOrSportsItem(entry, addons) || incognitoEnabled()) return;
   if (canUseBackendSync(auth)) {
     const userId = auth.session.userId;
     const targetProfileId = entry.profile_id ?? profileId ?? "default";

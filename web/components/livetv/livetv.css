@@ -1130,3 +1130,6 @@ html.is-tv .livetv-search:focus-within { box-shadow: 0 0 0 3px var(--accent, #ff
 .fiptv-live-dialog-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: left; }
 .fiptv-live-dialog-text small { color: #99a; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; }
 .fiptv-live-dialog-form { display: flex; flex-direction: column; }
+/* fIPTV: Tag wählen und Zoom im Programmführer */
+.guide-window-controls .guide-day-select{height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 10px;margin-left:8px}
+.guide-window-controls .guide-day-select option{color:#000}

@@ -11,6 +11,7 @@ import type { PlaybackGroups } from "@/lib/sourceRank";
 import type { PlaybackHandle, PlaybackTracks } from "@/lib/player";
 import { useTranslation } from "@/lib/i18n";
 import { FiptvAudioFxRows } from "./FiptvAudioFxRows";
+import { FiptvPlayerExtrasRows } from "./FiptvPlayerExtras";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 
 /** The side panel: sources, audio, subtitles and playback settings. */
@@ -89,6 +90,7 @@ export function PlayerSidePanel({ liveTv = false, activePanel, activeSubtitle, a
                 <p className="player-panel-empty">{translateUi("This source plays its default audio track — no other selectable tracks were found.")}</p>
               )}
               <FiptvAudioFxRows />
+              <FiptvPlayerExtrasRows streamUrl={stream.url ?? ""} title={String((stream as { title?: string }).title ?? "fIPTV")} liveTv={liveTv} />
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { incognitoEnabled } from "./fiptvPlayerExtras";
 import type { IptvChannel, IptvSnapshot, IptvTvSession } from "./types";
 
 export function isCurrentIptvSnapshot(snapshot: IptvSnapshot, scopeKey: string, signature: string) {
@@ -41,6 +42,8 @@ export function resolveChannelReferences(ids: string[], index: Map<string, IptvC
 export function recordTvPlayback(value: unknown, channel: IptvChannel, now = Date.now()): IptvTvSession {
   const session = normalizeTvSession(value);
   const id = channel.cloudId || channel.id;
+  // fIPTV: Inkognito – keine zuletzt gesehenen Sender
+  if (incognitoEnabled()) return session;
   const aliases = new Set([channel.id, id, ...(channel.syncAliases ?? [])]);
   return { ...session, lastChannelId: id, lastGroupName: channel.group, lastFocusedZone: "GUIDE", lastOpenedAt: now,
     recentChannelIds: [...session.recentChannelIds.filter(previous => !aliases.has(previous)), id].slice(-40) };

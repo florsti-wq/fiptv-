@@ -1,5 +1,6 @@
 // fIPTV: Filme und Serien des IPTV-Anbieters zum Stöbern (wie der VOD-Reiter der
 // Android-App). Lädt Kategorien und Titel über die Xtream-API des Anbieters.
+import { cleanTitle } from "./fiptvPlayerExtras";
 import { buildXtreamPlayerApiUrl, fetchXtreamJson, playlistProxyHeaders, type XtreamInfo } from "./iptv";
 import { inferQuality, movieVodUrl, seriesVodUrl, toSource, xtreamProviders } from "./xtreamVod";
 import type { IptvPlaylistEntry, StreamSource } from "./types";
@@ -120,7 +121,7 @@ export async function loadVodItems(provider: VodProvider, kind: VodKind, categor
   const items: VodItem[] = [];
   for (const entry of raw) {
     const id = kind === "movies" ? entry.stream_id : entry.series_id;
-    const name = String(entry.name ?? entry.title ?? "").trim();
+    const name = cleanTitle(String(entry.name ?? entry.title ?? "").trim());
     if (id === undefined || !name) continue;
     const rating = Number(entry.rating);
     items.push({

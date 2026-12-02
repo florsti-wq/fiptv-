@@ -1,3 +1,4 @@
+import { incognitoEnabled } from "./fiptvPlayerExtras";
 import { weTrakrClient } from "./wetrakr";
 import { mdblistClient } from "./mdblist";
 import { simklClient } from "./simkl";
@@ -171,6 +172,7 @@ class TrackingRouter implements SyncClient {
   removeFromHistory(item: SyncMediaRef) { return item.tmdbId > 0 ? writeAll((client) => client.removeFromHistory(item)) : Promise.resolve(); }
   dismissFromContinueWatching(item: SyncMediaRef) { return item.tmdbId > 0 ? writeAll((client) => client.dismissFromContinueWatching(item)) : Promise.resolve(); }
   scrobble(action: "start" | "pause" | "stop", item: SyncMediaRef & { progress: number }) {
+    if (incognitoEnabled()) return Promise.resolve();
     if (!Number.isSafeInteger(item.tmdbId) || item.tmdbId <= 0) return Promise.resolve();
     if (item.mediaType === "tv" && (!Number.isInteger(item.season) || item.season! < 0 ||
       !Number.isInteger(item.episode) || item.episode! <= 0)) return Promise.resolve();

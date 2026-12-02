@@ -1,5 +1,6 @@
 "use client";
 // fIPTV: Filme und Serien des IPTV-Anbieters (eigener Bereich, wie der VOD-Reiter der Android-App).
+import { TrailerMix } from "./TrailerMix";
 import "./providerVod.css";
 
 import { ArrowLeft, Film, Loader2, Play, RefreshCw, Search, Star, Tv } from "lucide-react";
@@ -47,6 +48,7 @@ export function ProviderVodScreen() {
   const userAgent = settings.customUserAgent;
   const saved = useMemo(loadSaved, []);
   const [kind, setKind] = useState<VodKind>(saved.kind ?? "movies");
+  const [trailerMix, setTrailerMix] = useState(false);
   const providers = useMemo(() => vodProviders(settings.iptvPlaylists ?? [], kind), [settings.iptvPlaylists, kind]);
   const [providerKey, setProviderKey] = useState<string | undefined>(saved.provider);
   const provider = providers.find((p) => p.key === providerKey) ?? providers[0];
@@ -204,7 +206,9 @@ export function ProviderVodScreen() {
         <div className="fvod-chips" role="tablist" aria-label="Art">
           <button type="button" role="tab" aria-selected={kind === "movies"} className={`fvod-chip ${kind === "movies" ? "active" : ""}`} onClick={() => switchKind("movies")}><Film size={15} aria-hidden /> Filme</button>
           <button type="button" role="tab" aria-selected={kind === "series"} className={`fvod-chip ${kind === "series" ? "active" : ""}`} onClick={() => switchKind("series")}><Tv size={15} aria-hidden /> Serien</button>
+          <button type="button" className="fvod-chip" onClick={() => setTrailerMix(true)}>🎬 Trailer-Mix</button>
         </div>
+        {trailerMix && <TrailerMix onClose={() => setTrailerMix(false)} />}
         {providers.length > 1 && (
           <select className="fvod-select" value={provider?.key} onChange={(e) => { setProviderKey(e.target.value); setCategoryId(undefined); }} aria-label="Anbieter">
             {providers.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}

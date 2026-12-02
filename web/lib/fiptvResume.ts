@@ -1,6 +1,7 @@
 // fIPTV: „Weiterschauen“ für Anbieter-Filme/-Serien und Mediathek – gleiches Format wie
 // die Android-App (FiptvResume.kt), damit Fire TV, Handy und Windows-App sich abgleichen
 // (Feld `fiptvResumeJson` im Cloud-Profil, je Titel gewinnt der neuere Stand).
+import { incognitoEnabled } from "./fiptvPlayerExtras";
 
 export type FiptvResumeKind = "MOVIE" | "EPISODE" | "MEDIATHEK";
 
@@ -123,6 +124,7 @@ export function registerResume(profileId: string, info: FiptvResumeInfo) {
 
 /** Position vom Player */
 export function reportResume(profileId: string, url: string, positionMs: number, durationMs: number, closing: boolean) {
+  if (incognitoEnabled()) return; // fIPTV: Inkognito
   if (!url || !(durationMs > 0)) return;
   const list = load(profileId);
   const i = indexOf(list, url);

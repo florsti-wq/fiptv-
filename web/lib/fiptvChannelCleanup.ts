@@ -2,6 +2,7 @@
  * fIPTV: Senderliste aufräumen (wie Fire TV) – Anzeigenamen ohne Länderkürzel/Zusätze, Trenner ausblenden,
  * gleiche Sender derselben Gruppe zusammenfassen (beste Qualität laut Name vorne).
  */
+import { cleanTitle } from "./fiptvPlayerExtras";
 import type { IptvChannel } from "@/lib/types";
 
 const KEY = "fiptv.channelCleanup";
@@ -22,7 +23,7 @@ const SEPARATOR = /^\s*[#=*\-_~•|]{3,}.*|.*[#=*\-_~]{4,}\s*$/;
 export function cleanChannelName(name: string): string {
   const n = name.replace(PIPE_PREFIX, "").replace(PREFIX, "").replace(TAGS, " ").replace(DECOR, " ").replace(QUALITY, " ")
     .replace(/\s{2,}/g, " ").trim().replace(/^[-|:•–\s]+|[-|:•–\s]+$/g, "").trim();
-  return n || name.trim();
+  return cleanTitle(n || name.trim());
 }
 
 export function channelQualityRank(name: string): number {

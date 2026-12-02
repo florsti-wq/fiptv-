@@ -1,4 +1,5 @@
 "use client";
+import { liveStartView } from "@/lib/fiptvPlayerExtras";
 import { channelCleanupEnabled, cleanChannelName, tidyChannels } from "@/lib/fiptvChannelCleanup";
 import { animationsEnabled, takeStartLive } from "@/lib/fiptvEffects";
 import { buildStreamReport, saveStreamReport } from "@/lib/fiptvStreamReport";
@@ -103,7 +104,8 @@ export function LiveTvScreen() {
   const favoriteGroups = settings.favoriteGroupIds;
   const hiddenGroups = settings.hiddenGroupIds;
 
-  const [activeCategory, setActiveCategory] = useState("all");
+  // fIPTV (wie mtivi): Live TV beginnt mit Alle Sender / Favoriten / wie zuletzt
+  const [activeCategory, setActiveCategory] = useState(() => (liveStartView() === 2 ? "favorites" : "all"));
   const hasSportsAddons = addons.some(addon => sportsEventCatalogs(addon).length > 0);
   useEffect(() => {
     if (hasSportsAddons && !settings.iptvPlaylists.length && !portals.length) setActiveCategory("sports");

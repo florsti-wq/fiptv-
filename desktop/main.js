@@ -520,3 +520,65 @@ app.on("before-quit", () => {
   quitting = true; stopServer();
   if (timeshift) { try { timeshift.rec.stop(); fs.rmSync(timeshift.file, { force: true }); } catch { /* egal */ } timeshift = null; }
 });
+
+
+// ---------- fIPTV (wie mtivi): an Smart-TVs im Heimnetz senden (DLNA/UPnP) ----------
+const dgram = require("node:dgram");
+function dlnaFetch(url, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = http.request({ hostname: u.hostname, port: u.port || 80, path: u.pathname + u.search, method: opts.method || "GET",
+      headers: opts.headers || {}, timeout: 5000 }, (res) => {
+      let body = ""; res.setEncoding("utf8"); res.on("data", (c) => { body += c; });
+      res.on("end", () => resolve({ status: res.statusCode || 0, body }));
+    });
+    req.on("timeout", () => req.destroy(new Error("Zeitüberschreitung")));
+    req.on("error", reject);
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+ipcMain.handle("fiptv:dlna-discover", async () => {
+  const locations = new Set();
+  await new Promise((resolve) => {
+    const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
+    const msg = Buffer.from("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n");
+    sock.on("message", (m) => { const hit = /^location:\s*(\S+)/im.exec(m.toString()); if (hit) locations.add(hit[1].trim()); });
+    sock.on("error", () => { try { sock.close(); } catch {} resolve(); });
+    sock.bind(() => {
+      try { sock.send(msg, 1900, "239.255.255.250"); sock.send(msg, 1900, "239.255.255.250"); } catch {}
+      setTimeout(() => { try { sock.close(); } catch {} resolve(); }, 3000);
+    });
+  });
+  const out = [];
+  for (const loc of locations) {
+    try {
+      const { body } = await dlnaFetch(loc);
+      const name = (/<friendlyName>([^<]*)<\/friendlyName>/.exec(body) || [])[1] || "Fernseher";
+      const service = [...body.matchAll(/<service>([\s\S]*?)<\/service>/g)].map((m) => m[1]).find((x) => x.includes("AVTransport"));
+      const control = service && (/<controlURL>([^<]*)<\/controlURL>/.exec(service) || [])[1];
+      if (!control) continue;
+      const base = (/<URLBase>([^<]*)<\/URLBase>/.exec(body) || [])[1] || loc;
+      const controlUrl = new URL(control.trim(), base.trim()).toString();
+      if (!out.some((o) => o.controlUrl === controlUrl)) out.push({ name: name.trim(), controlUrl });
+    } catch {}
+  }
+  return out;
+});
+const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+async function dlnaSoap(controlUrl, action, inner) {
+  const body = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:${action} xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID>${inner}</u:${action}></s:Body></s:Envelope>`;
+  const r = await dlnaFetch(controlUrl, { method: "POST", body, headers: { "Content-Type": 'text/xml; charset="utf-8"', SOAPAction: `"urn:schemas-upnp-org:service:AVTransport:1#${action}"`, "Content-Length": Buffer.byteLength(body) } });
+  if (r.status < 200 || r.status > 299) throw new Error(`Fernseher antwortet mit ${r.status}`);
+}
+ipcMain.handle("fiptv:dlna-play", async (_e, input) => {
+  const { controlUrl, url, title, mime } = input || {};
+  if (!/^https?:\/\//.test(String(controlUrl)) || !/^https?:\/\//.test(String(url))) throw new Error("Ungültige Adresse");
+  const type = mime || "video/mp2t";
+  const meta = `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="-1" restricted="1"><dc:title>${xmlEsc(title || "fIPTV")}</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:${type}:*">${xmlEsc(url)}</res></item></DIDL-Lite>`;
+  try { await dlnaSoap(controlUrl, "Stop", ""); } catch {}
+  await dlnaSoap(controlUrl, "SetAVTransportURI", `<CurrentURI>${xmlEsc(url)}</CurrentURI><CurrentURIMetaData>${xmlEsc(meta)}</CurrentURIMetaData>`);
+  await dlnaSoap(controlUrl, "Play", "<Speed>1</Speed>");
+  return true;
+});
+ipcMain.handle("fiptv:dlna-stop", async (_e, controlUrl) => { try { await dlnaSoap(String(controlUrl), "Stop", ""); } catch {} return true; });

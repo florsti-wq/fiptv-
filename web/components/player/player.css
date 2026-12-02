@@ -1194,3 +1194,12 @@
 .player-panel-failed p { margin: 0; }
 .player-panel-retry { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .player-panel-retry:hover, .player-panel-retry:focus-visible { background: #fff; color: #0b0b0d; outline: none; }
+
+/* fIPTV: Bildformat (Einpassen / Füllen / Strecken) und Schlaf-Timer-Hinweis */
+.player-overlay > video { object-fit: var(--fiptv-fit, contain) !important; }
+.fiptv-sleep-warning{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;display:flex;flex-direction:column;gap:10px;align-items:center;padding:24px 28px;border-radius:16px;background:rgba(20,24,32,.96);color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.6);font-size:15px}
+.fiptv-sleep-warning b{font-size:20px}
+.fiptv-sleep-warning div{display:flex;gap:10px;margin-top:6px}
+.fiptv-sleep-warning button{height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-weight:600;cursor:pointer}
+.fiptv-sleep-warning button.primary-choice{background:#ff3b30;border-color:#ff3b30}
+.fiptv-sleep-warning button:hover,.fiptv-sleep-warning button:focus-visible{background:#fff;color:#0b0b0d;outline:none}

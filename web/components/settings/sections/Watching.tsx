@@ -1,4 +1,5 @@
 "use client";
+import { PICTURE_LABELS, SLEEP_CHOICES, cyclePicture, incognitoEnabled, liveStartView, pictureMode, setIncognito, setLiveStartView, setSleep, setTitleWords, sleepState, titleWords } from "@/lib/fiptvPlayerExtras";
 import { ExternalLink, Eye, EyeOff, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "@/lib/i18n";
@@ -69,6 +70,21 @@ export function PlaybackSection() {
         </Row>
         <Row id="fiptv-space-palette" label="Farbstimmung" hint="Farben der Nebel im Weltraum-Hintergrund." scope="all">
           <SpaceSelect kind="palette" />
+        </Row>
+        <Row id="fiptv-live-start-view" label="Live TV beginnt mit" hint="Was beim Öffnen von Live TV zuerst kommt." scope="all">
+          <LiveStartSelect />
+        </Row>
+        <Row id="fiptv-picture" label="Bildformat" hint="Einpassen, Füllen (zuschneiden) oder Strecken – auch im Player unter Audio." scope="all">
+          <PictureSelect />
+        </Row>
+        <Row id="fiptv-sleep" label="Schlaf-Timer" hint="Wiedergabe automatisch beenden. Eine Minute vorher kommt ein Hinweis mit „Weiterschauen“." scope="all">
+          <SleepSelect />
+        </Row>
+        <Row id="fiptv-incognito" label="Inkognito" hint="Bis zum Ausschalten oder Schließen der App: kein Weiterschauen, keine zuletzt gesehenen Sender, keine Meldung an Trakt." scope="all">
+          <IncognitoToggle />
+        </Row>
+        <Row id="fiptv-title-words" label="Wörter aus Titeln entfernen" hint="Mit Komma trennen, z. B. „DE:, [MULTI], Netflix“. Gilt für Sender, Filme und Serien deines Anbieters (nach dem Neuladen)." scope="all">
+          <TitleWordsInput />
         </Row>
         <Row id="fiptv-start-live" label="Mit letztem Sender starten" hint="Nach der Profilauswahl direkt den zuletzt gesehenen Sender abspielen." scope="all">
           <StartLiveToggle />
@@ -447,4 +463,33 @@ function NightToggle() {
 function StartLiveToggle() {
   const [on, setOn] = useState(() => startLiveEnabled());
   return <Toggle label="Mit letztem Sender starten" value={on} onChange={(v) => { setStartLive(v); setOn(v); }} />;
+}
+
+function LiveStartSelect() {
+  const [value, setValue] = useState(() => String(liveStartView() === 2 ? 2 : 0));
+  return <Select label="Live TV beginnt mit" value={value} options={[["0", "Alle Sender"], ["2", "Favoriten"]]}
+    onChange={(v) => { setLiveStartView(Number(v)); setValue(v); }} />;
+}
+
+function PictureSelect() {
+  const [value, setValue] = useState(() => String(pictureMode()));
+  return <Select label="Bildformat" value={value} options={PICTURE_LABELS.map((n, i) => [String(i), n] as [string, string])}
+    onChange={(v) => { while (pictureMode() !== Number(v)) cyclePicture(); setValue(v); }} />;
+}
+
+function SleepSelect() {
+  const [value, setValue] = useState(() => String(sleepState().minutes));
+  return <Select label="Schlaf-Timer" value={value} options={SLEEP_CHOICES.map((m) => [String(m), m ? `${m} Minuten` : "Aus"] as [string, string])}
+    onChange={(v) => { setSleep(Number(v)); setValue(v); }} />;
+}
+
+function IncognitoToggle() {
+  const [on, setOn] = useState(() => incognitoEnabled());
+  return <Toggle label="Inkognito" value={on} onChange={(v) => { setIncognito(v); setOn(v); }} />;
+}
+
+function TitleWordsInput() {
+  const [value, setValue] = useState(() => titleWords().join(", "));
+  return <input className="settings-text-input" aria-label="Wörter aus Titeln entfernen" value={value} placeholder="z. B. DE:, [MULTI]"
+    onChange={(e) => setValue(e.target.value)} onBlur={() => setTitleWords(value)} style={{ minWidth: 260, height: 36, borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "rgba(255,255,255,.06)", color: "#fff", padding: "0 10px" }} />;
 }

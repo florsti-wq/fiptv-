@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld("fiptvDesktop", {
   // fIPTV: Live-Pause
   timeshiftStart: (input) => ipcRenderer.invoke("fiptv:timeshift-start", input),
   timeshiftStop: () => ipcRenderer.invoke("fiptv:timeshift-stop"),
-  timeshiftStatus: () => ipcRenderer.invoke("fiptv:timeshift-status")
+  timeshiftStatus: () => ipcRenderer.invoke("fiptv:timeshift-status"),
+  // fIPTV: an Smart-TV senden (DLNA)
+  dlnaDiscover: () => ipcRenderer.invoke("fiptv:dlna-discover"),
+  dlnaPlay: (input) => ipcRenderer.invoke("fiptv:dlna-play", input),
+  dlnaStop: (controlUrl) => ipcRenderer.invoke("fiptv:dlna-stop", controlUrl)
 });

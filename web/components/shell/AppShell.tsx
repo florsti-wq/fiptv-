@@ -30,6 +30,8 @@ import { PremiumUsage as PremiumUsageView } from "./PremiumUsage";
 import { PartnerLinkHandler as PartnerLinkHandlerView } from "./PartnerLinkHandler";
 import { ScreenBoundary } from "./ErrorBoundary";
 import { GoalAlerts } from "@/components/fiptv/GoalAlerts";
+import { FiptvSleepWarning } from "@/components/player/overlay/FiptvPlayerExtras";
+import { applyPicture } from "@/lib/fiptvPlayerExtras";
 import { FiptvIntro } from "@/components/fiptv/FiptvIntro";
 import { requestStartLive } from "@/lib/fiptvEffects";
 import { SpaceBackground } from "@/components/fiptv/SpaceBackground";
@@ -95,6 +97,8 @@ const PlayerOverlay = memo(dynamic(() => loadPlayer().then((m) => m.PlayerOverla
  */
 function PaidPlayerWarmup({ active }: { active: boolean }) {
   const warmed = useRef(false);
+  // fIPTV: gespeichertes Bildformat anwenden
+  useEffect(() => { applyPicture(); }, []);
   useEffect(() => {
     if (!active || warmed.current) return undefined;
     warmed.current = true;
@@ -144,6 +148,7 @@ const ShellOverlays = memo(function ShellOverlays() {
       <OfflineNotice />
       {/* fIPTV: Tor-Hinweise für gefolgte Teams */}
       <GoalAlerts />
+      <FiptvSleepWarning />
       {/* fIPTV: Startanimation + Töne */}
       <FiptvIntro />
     </>

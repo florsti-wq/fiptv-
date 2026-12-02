@@ -1,4 +1,5 @@
 "use client";
+import { GUIDE_ZOOM_FACTORS, GUIDE_ZOOM_LABELS, guideZoom, setGuideZoom } from "@/lib/fiptvPlayerExtras";
 import { FavStar } from "@/components/fiptv/FavStar";
 import { channelCleanupEnabled, cleanChannelName } from "@/lib/fiptvChannelCleanup";
 import { useDirection, useTranslation } from "@/lib/i18n";
@@ -104,11 +105,16 @@ export function GuideGrid({ channels, favorites, nowNext, settled, selectedId, p
   const [clock, setClock] = useState(0);
   const [manualStart, setManualStart] = useState<number | null>(null);
   const currentStart = Math.floor(clock / HALF_HOUR) * HALF_HOUR;
+  // fIPTV (wie mtivi): Zoom des Zeitrasters und 7 Tage voraus
+  const [zoomIdx, setZoomIdx] = useState(() => guideZoom());
+  const zoom = GUIDE_ZOOM_FACTORS[zoomIdx] ?? 1;
+  const PX_PER_MIN = GUIDE_PX_PER_MIN * zoom;
+  const WINDOW_HOURS = Math.max(2, Math.round(GUIDE_WINDOW_HOURS / zoom));
   const windowStart = manualStart ?? currentStart;
-  const windowEnd = windowStart + GUIDE_WINDOW_HOURS * 3_600_000;
+  const windowEnd = windowStart + WINDOW_HOURS * 3_600_000;
   const minStart = currentStart - 48 * 3_600_000;
-  const maxStart = currentStart + 44 * 3_600_000;
-  const totalWidth = GUIDE_WINDOW_HOURS * 60 * GUIDE_PX_PER_MIN;
+  const maxStart = currentStart + 7 * 24 * 3_600_000 - WINDOW_HOURS * 3_600_000;
+  const totalWidth = WINDOW_HOURS * 60 * PX_PER_MIN;
   const root = useRef<HTMLDivElement>(null);
   // The time a D-pad user is "at": Up/Down keep it, Left/Right move it.
   const focusTime = useRef<number | null>(null);
@@ -193,8 +199,8 @@ export function GuideGrid({ channels, favorites, nowNext, settled, selectedId, p
     return index >= 0 ? blocks[index] : row.querySelector<HTMLElement>(".livetv-guide-channel");
   }, []);
 
-  const nowOffset = ((clock - windowStart) / 60000) * GUIDE_PX_PER_MIN;
-  const ticks = useMemo(() => Array.from({ length: GUIDE_WINDOW_HOURS * 2 }, (_, index) => windowStart + index * HALF_HOUR), [windowStart]);
+  const nowOffset = ((clock - windowStart) / 60000) * PX_PER_MIN;
+  const ticks = useMemo(() => Array.from({ length: WINDOW_HOURS * 2 }, (_, index) => windowStart + index * HALF_HOUR), [windowStart, WINDOW_HOURS]);
   const renderRow = useCallback((channel: IptvChannel) => (
     <GuideRow
       channel={channel}
@@ -221,15 +227,20 @@ export function GuideGrid({ channels, favorites, nowNext, settled, selectedId, p
         <button type="button" className="guide-now" onClick={() => { setClock(Date.now()); setManualStart(null); focusTime.current = null; }}>{translateUi("Now")}</button>
         <button type="button" title={translateUi("Next four hours")} aria-label={translateUi("Next four hours")} disabled={windowStart >= maxStart} onClick={() => shiftWindow(windowStart + 4 * 3_600_000)}><ChevronRight size={18} /></button>
         <span aria-live="polite">{formatGuideDay(windowStart)} · {formatGuideTime(windowStart, clockFormat)}–{formatGuideTime(windowEnd, clockFormat)}</span>
+        <select className="guide-day-select" aria-label="Tag" value={String(Math.max(0, Math.floor((windowStart - new Date(new Date(clock).toDateString()).getTime()) / 86_400_000)))}
+          onChange={(e) => { const d = Number(e.target.value); const day0 = new Date(new Date(clock).toDateString()).getTime(); if (d === 0) { setManualStart(null); } else shiftWindow(day0 + d * 86_400_000 + 18 * 3_600_000); }}>
+          {Array.from({ length: 7 }, (_, d) => <option key={d} value={d}>{d === 0 ? "Heute" : d === 1 ? "Morgen" : new Date(Date.now() + d * 86_400_000).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</option>)}
+        </select>
+        <button type="button" title="Zoom des Zeitrasters" onClick={() => { const n = (zoomIdx + 1) % GUIDE_ZOOM_FACTORS.length; setZoomIdx(n); setGuideZoom(n); }}>{GUIDE_ZOOM_LABELS[zoomIdx]}</button>
       </div>
       <VirtualList items={channels} itemKey={rowKey} label={translateUi("Guide channels")} className="tv-guide-grid" contentWidth={`calc(${totalWidth}px + var(--guide-channel-width))`} focusTarget={focusTarget} estimate={62} header={<div className="livetv-guide-timebar" aria-hidden="true">
         <span className="livetv-guide-corner" />
         <div className="livetv-guide-ticks" style={{ width: `${totalWidth}px` }}>
           {ticks.map((tick) => {
-            const offset = ((tick - windowStart) / 60000) * GUIDE_PX_PER_MIN;
+            const offset = ((tick - windowStart) / 60000) * PX_PER_MIN;
             // The "now" pill sits on the time bar: hide the one label it would cover.
             const covered = showNow && nowOffset > offset - 34 && nowOffset < offset + 96;
-            return <span key={tick} style={{ width: `${30 * GUIDE_PX_PER_MIN}px` }}><b className={covered ? "is-covered" : undefined}>{formatGuideTime(tick, clockFormat)}</b></span>;
+            return <span key={tick} style={{ width: `${30 * PX_PER_MIN}px` }}><b className={covered ? "is-covered" : undefined}>{formatGuideTime(tick, clockFormat)}</b></span>;
           })}
           {showNow && <i className="livetv-guide-nowline" style={{ [rtl ? "right" : "left"]: `${nowOffset}px` }}><b>{formatGuideTime(clock, clockFormat)}</b></i>}
         </div>
@@ -281,8 +292,8 @@ const GuideRow = memo(function GuideRow({ channel, favorite, guide, settled, sel
       </div>
       <div className="livetv-guide-lane" style={{ width: `${totalWidth}px` }}>
         {programs.map((program) => {
-          const left = Math.max(0, ((program.startUtcMillis - windowStart) / 60000) * GUIDE_PX_PER_MIN);
-          const right = Math.min(totalWidth, ((program.endUtcMillis - windowStart) / 60000) * GUIDE_PX_PER_MIN);
+          const left = Math.max(0, ((program.startUtcMillis - windowStart) / 60000) * (totalWidth / ((windowEnd - windowStart) / 60000)));
+          const right = Math.min(totalWidth, ((program.endUtcMillis - windowStart) / 60000) * (totalWidth / ((windowEnd - windowStart) / 60000)));
           const live = now >= program.startUtcMillis && now < program.endUtcMillis;
           const archived = program.endUtcMillis <= now && Boolean(channel.catchupDays && now - program.startUtcMillis <= channel.catchupDays * 86_400_000);
           const status = live ? translateUi("Live") : archived ? translateUi("Catch-up") : program.startUtcMillis > now ? translateUi("Upcoming") : translateUi("Archive unavailable");

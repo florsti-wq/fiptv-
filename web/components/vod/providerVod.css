@@ -104,3 +104,19 @@
 .fvod-poster-wrap .fvod-poster { display: block; }
 .fvod-episode { position: relative; overflow: hidden; }
 .fvod-resume { color: #ffb74d; }
+/* fIPTV: Trailer-Mix */
+.trailer-mix{position:fixed;inset:0;z-index:9000;background:#000;color:#fff;display:flex;flex-direction:column}
+.trailer-mix iframe{flex:1;width:100%;border:0}
+.tm-moods{margin:auto;max-width:900px;padding:40px;display:flex;flex-direction:column;gap:14px}
+.tm-moods h2{font-size:30px;margin:0}
+.tm-moods p{opacity:.75;margin:0}
+.tm-moods>div{display:flex;flex-wrap:wrap;gap:10px}
+.trailer-mix button{height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-weight:600;cursor:pointer}
+.trailer-mix button:hover,.trailer-mix button:focus-visible{background:#fff;color:#0b0b0d;outline:none}
+.trailer-mix .tm-primary{background:#ff3b30;border-color:#ff3b30}
+.tm-close{align-self:flex-start}
+.tm-info{padding:16px 32px 22px;background:linear-gradient(#0000,#000);display:flex;flex-direction:column;gap:6px}
+.tm-info small{opacity:.65;font-weight:700}
+.tm-info h2{margin:0;font-size:24px}
+.tm-info p{margin:0;opacity:.8;max-width:900px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tm-info>div{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
