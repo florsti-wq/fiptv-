@@ -66,14 +66,24 @@ object FiptvExitLog {
             val trimLevel = p.getInt("trim", -1)
             val trimAt = p.getLong("trimAt", 0L)
             val low = p.getBoolean("low", false)
+            val updatedNow = lastVersion != 0 && lastVersion != BuildConfig.VERSION_CODE
+            val installedAt = installTime(ctx)
             val reason = when {
                 javaCrash -> "Absturz (Programmfehler): " + crash.getString("last_crash_msg", "").orEmpty().take(120)
+                // Beim Installieren eines Updates beendet Android die laufende alte Version – das ist normal
+                updatedNow && installedAt > 0 && lastBeat in (installedAt - 120_000L)..(installedAt + 5_000L) ->
+                    "Wegen Update beendet (normal)"
                 low || (trimLevel >= 15 && trimAt >= lastStart) -> "Wahrscheinlich vom System beendet – Speicher knapp"
                 else -> "Unerwartet beendet – kein Programmfehler, vermutlich vom System beendet"
             }
-            entries += JSONObject().put("t", if (javaCrash) crashAt else lastBeat).put("reason", reason)
-                .put("after", (((if (javaCrash) crashAt else lastBeat) - lastStart) / 1000L).coerceAtLeast(0)).put("ver", lastVersion)
-                .put("desc", "Letzte Messung: frei ${p.getInt("avail", -1)} MB von ${p.getInt("total", -1)} MB" +
+            val endAt = if (javaCrash) crashAt else lastBeat
+            val measured = p.getInt("total", -1) > 0
+            val sinceInstall = p.getLong("installed", 0L).takeIf { it in 1..endAt }?.let { (endAt - it) / 1000L }
+            entries += JSONObject().put("t", endAt).put("reason", reason)
+                .put("after", ((endAt - lastStart) / 1000L).coerceAtLeast(0)).put("ver", lastVersion)
+                .put("fg", true)
+                .apply { if (sinceInstall != null && sinceInstall < 3_600L) put("inst", sinceInstall) }
+                .put("desc", if (!measured || reason.startsWith("Wegen Update")) "" else "Letzte Messung: frei ${p.getInt("avail", -1)} MB von ${p.getInt("total", -1)} MB" +
                     (if (low) " (System meldet: knapp)" else "") +
                     ", fIPTV ${p.getInt("heap", -1)} MB Java + ${p.getInt("native", -1)} MB nativ" +
                     (if (trimLevel >= 0 && trimAt >= lastStart) ", Speicherwarnung Stufe $trimLevel ${((trimAt - lastStart) / 1000L)} s nach Start" else ", keine Speicherwarnung") +
@@ -83,12 +93,18 @@ object FiptvExitLog {
         val updated = lastVersion != 0 && lastVersion != BuildConfig.VERSION_CODE
         if (updated) entries += JSONObject().put("t", now).put("reason", "Update installiert: ${BuildConfig.VERSION_NAME}").put("ver", BuildConfig.VERSION_CODE)
         save(ctx, entries)
-        p.edit().putLong("start", now).putInt("version", BuildConfig.VERSION_CODE).putBoolean("clean", false).putLong("beat", now)
+        p.edit().putLong("start", now).putLong("installed", installTime(ctx)).putInt("version", BuildConfig.VERSION_CODE).putBoolean("clean", false).putLong("beat", now)
             .remove("trim").remove("trimAt").remove("screen").putBoolean("low", false).apply()
         runCatching { ctx.registerComponentCallbacks(trimCallback) }
         measure()
         beat()
     }
+
+    /** Zeitpunkt, an dem diese Version installiert wurde */
+    private fun installTime(ctx: Context): Long = runCatching {
+        @Suppress("DEPRECATION")
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
+    }.getOrDefault(0L)
 
     private fun beat() {
         handler.postDelayed({
@@ -176,6 +192,7 @@ object FiptvExitLog {
             buildString {
                 append(f.format(Date(e.optLong("t")))).append(" – ").append(e.optString("reason"))
                 if (e.has("after")) append("\n   ").append(e.optLong("after")).append(" s nach dem Start")
+                if (e.has("inst")) append(" (").append(e.optLong("inst")).append(" s nach der Installation)")
                 if (e.has("fg")) append(if (e.optBoolean("fg")) ", im Vordergrund" else ", im Hintergrund")
                 if (e.optLong("pss") > 0) append(", Speicher ").append(e.optLong("pss")).append(" MB")
                 e.optString("desc").takeIf { it.isNotBlank() }?.let { append("\n   ").append(it) }
@@ -185,7 +202,7 @@ object FiptvExitLog {
 
     fun label(): String {
         val ctx = app ?: return ""
-        val n = load(ctx).count { !it.optString("reason").startsWith("Update") }
+        val n = load(ctx).count { r -> r.optString("reason").let { !it.startsWith("Update") && !it.startsWith("Wegen Update") } }
         return if (n == 0) "Keine Einträge" else "$n Einträge"
     }
 
