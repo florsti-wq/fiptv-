@@ -2356,15 +2356,8 @@ fun LiveTvScreen(
     val liveAudioChoices = remember { mutableStateMapOf<String, String>() }
     var audioPickerOpen by remember { mutableStateOf(false) }
     // fIPTV (wie mtivi): Spielinfos im Player – Titel und Beginn der laufenden Sendung
-    var fiptvMatchPanel by remember { mutableStateOf<Pair<String, Long>?>(null) }
-    var fiptvDayPickerOpen by remember { mutableStateOf(false) }
-    // fIPTV: Chromecast für Live TV (Handy)
-    val fiptvCastManager = remember(context) {
-        dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, com.arflix.tv.cast.CastManagerEntryPoint::class.java).castManager()
-    }
-    var fiptvCastPending by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val fiptvCastState by fiptvCastManager.castState.collectAsState()
-    LaunchedEffect(Unit) { com.arflix.tv.fiptv.live.FiptvGuideView.init(context) }
+    // fIPTV: Zustände der Zusatzfunktionen (Spielinfos, Tag im Programmführer, Chromecast) – eigene Datei, wegen Methodengröße
+    val fiptvExtras = rememberFiptvLiveExtras()
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourcesFailed by remember { mutableStateOf(false) }
     var sourcesVariants by remember { mutableStateOf<List<EnrichedChannel>>(emptyList()) }
@@ -2522,7 +2515,7 @@ fun LiveTvScreen(
     // focus: the HUD timing out behind it must not hand the arrows back to channel zapping.
     LaunchedEffect(isHudVisible) {
         if (!isHudVisible && isFullScreen && !fullscreenGuideOpen && !quickZapOpen &&
-            !subtitlePickerOpen && !audioPickerOpen && fiptvMatchPanel == null
+            !subtitlePickerOpen && !audioPickerOpen && fiptvExtras.matchPanel == null
         ) {
             runCatching { fsFocus.requestFocus() }
         }
@@ -3310,26 +3303,7 @@ fun LiveTvScreen(
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             }
     }
-    // fIPTV: Bildrate des Fernsehers an den Sender anpassen (Einstellung im Ton-/Bild-Menü)
-    DisposableEffect(exoPlayer, activity) {
-        com.arflix.tv.fiptv.player.FiptvPicture.init(context)
-        val cleanup = com.arflix.tv.fiptv.player.FiptvPicture.attachFrameRate(activity, exoPlayer)
-        onDispose { cleanup() }
-    }
-    LaunchedEffect(fiptvCastState, fiptvCastPending) {
-        val pending = fiptvCastPending ?: return@LaunchedEffect
-        if (fiptvCastState is com.arflix.tv.cast.CastManager.CastState.Casting) {
-            // Chromecast kann kein reines MPEG-TS: bei Xtream-Sendern die HLS-Variante nehmen
-            val url = pending.first.replace(Regex("(/live/[^?]+?)\\.ts(\\?|$)"), "$1.m3u8$2")
-            exoPlayer.pause()
-            fiptvCastManager.loadMedia(url = url, title = pending.second, imageUrl = null,
-                mimeType = if (url.contains(".m3u8")) "application/x-mpegURL" else "video/mp2t", positionMs = 0L)
-            fiptvCastPending = null
-        }
-    }
-    LaunchedEffect(com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) {
-        if (!com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) activity?.let { runCatching { com.arflix.tv.util.FrameRateUtils.restoreOriginalMode(it) } }
-    }
+    FiptvLiveExtrasEffects(fiptvExtras, exoPlayer, activity)
 
     val liveNetwork = rememberIptvNetworkWatch()
     val liveStreamGate = remember(exoPlayer) {
@@ -4395,7 +4369,7 @@ fun LiveTvScreen(
             }
             add(ChannelMenuAction(0, androidx.compose.material.icons.Icons.Filled.DateRange, {
                 channelMenu = null
-                fiptvDayPickerOpen = true
+                fiptvExtras.dayPickerOpen = true
             }, label = "Programm: Tag wählen (" + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(com.arflix.tv.fiptv.live.FiptvGuideView.day) + ")"))
             add(ChannelMenuAction(0, androidx.compose.material.icons.Icons.Filled.Search, {
                 com.arflix.tv.fiptv.live.FiptvGuideView.cycleZoom()
@@ -5648,7 +5622,7 @@ fun LiveTvScreen(
         }
 
             LaunchedEffect(isFullScreen, fullscreenGuideOpen, quickZapOpen, playingCatchupProgram, subtitlePickerOpen, audioPickerOpen) {
-                if (isFullScreen && !fullscreenGuideOpen && !quickZapOpen && !subtitlePickerOpen && !audioPickerOpen && fiptvMatchPanel == null) {
+                if (isFullScreen && !fullscreenGuideOpen && !quickZapOpen && !subtitlePickerOpen && !audioPickerOpen && fiptvExtras.matchPanel == null) {
                     delay(50L)
                     // With the controls engaged the HUD places focus in its button row (it sits
                     // inside this box, so the keys above still reach it); taking focus back here
@@ -5780,45 +5754,15 @@ fun LiveTvScreen(
                     playingChannelId?.let { liveAudioChoices[it] = key }
                     applyLiveAudioChoice(exoPlayer, key)
                 },
-                extras = liveAudioFxRows() + listOfNotNull(
-                    // fIPTV (wie mtivi): Sender auf Smart-TV (DLNA) oder Chromecast senden – nur am Handy
-                    (lastPreparedStreamUrl ?: playingChannel?.streamUrl)?.takeIf { isTouchDevice }?.let { u ->
-                        LiveFxRow(label = { "Auf Fernseher streamen (DLNA)" }, active = { false }, onClick = {
-                            audioPickerOpen = false
-                            exoPlayer.pause()
-                            com.arflix.tv.fiptv.FiptvDlna.request = Triple(u, playingChannel?.name.orEmpty(), "video/mp2t")
-                        })
-                    },
-                    (lastPreparedStreamUrl ?: playingChannel?.streamUrl)?.takeIf { isTouchDevice }?.let { u ->
-                        LiveFxRow(label = { "Auf Chromecast streamen" }, active = { false }, onClick = {
-                            audioPickerOpen = false
-                            fiptvCastPending = u to playingChannel?.name.orEmpty()
-                            runCatching {
-                                fiptvCastManager.initialize(isMobile = true)
-                                val dialog = androidx.mediarouter.app.MediaRouteChooserDialog(context)
-                                dialog.routeSelector = fiptvCastManager.getRouteSelector()
-                                dialog.show()
-                            }
-                        })
-                    },
-                ) + run {
-                    val g = actionGuideNowNext[playingChannelId] ?: state.snapshot.nowNext[playingChannelId]
-                    val now = g?.now
-                    if (now != null && com.arflix.tv.fiptv.sport.FiptvLiveMatchInfo.looksLikeSport(now.title, playingChannel?.name)) listOf(
-                        LiveFxRow(label = { "Spielinfos anzeigen (Stand, Ereignisse, Statistik)" }, active = { false }, onClick = {
-                            audioPickerOpen = false
-                            fiptvMatchPanel = now.title to now.startUtcMillis
-                        })
-                    ) else emptyList()
-                },
+                extras = liveAudioFxRows() + fiptvLiveExtraRows(
+                    extras = fiptvExtras, context = context, isTouch = isTouchDevice, exoPlayer = exoPlayer,
+                    streamUrl = lastPreparedStreamUrl ?: playingChannel?.streamUrl, channelName = playingChannel?.name.orEmpty(),
+                    now = (actionGuideNowNext[playingChannelId] ?: state.snapshot.nowNext[playingChannelId])?.now,
+                    closePicker = { audioPickerOpen = false },
+                ),
             )
         }
-        fiptvMatchPanel?.let { (title, start) ->
-            if (isFullScreen) com.arflix.tv.fiptv.sport.FiptvLiveMatchPanel(title, start, onClose = {
-                fiptvMatchPanel = null
-                returnToHudControls()
-            })
-        }
+        FiptvLiveExtrasOverlays(fiptvExtras, isFullScreen) { returnToHudControls() }
 
         if (!searchOpen) {
             FullscreenSourcesOverlay(
@@ -5869,7 +5813,6 @@ fun LiveTvScreen(
                 onDismiss = { fiptvJumpPickerFor = null },
             )
         }
-        if (fiptvDayPickerOpen) FiptvGuideDayPicker(onDismiss = { fiptvDayPickerOpen = false })
         fiptvOffsetPickerFor?.let { ch ->
             FiptvEpgOffsetPicker(channel = ch, onDismiss = { fiptvOffsetPickerFor = null })
         }
