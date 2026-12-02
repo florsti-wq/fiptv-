@@ -74,6 +74,7 @@ fun VodScreen(
     val resumeChanges by FiptvResume.changes.collectAsStateWithLifecycle()
     val resume = remember(resumeChanges, state.accountIndex) { viewModel.resumeEntries() }
     val isTouch = LocalDeviceType.current.isTouchDevice()
+    val context = androidx.compose.ui.platform.LocalContext.current
     // fIPTV: aus der „Suche über alles“ gewählte Serie öffnen, sobald der Anbieter geladen ist
     LaunchedEffect(state.categories.isNotEmpty()) {
         if (state.categories.isNotEmpty()) com.arflix.tv.fiptv.search.FiptvSearchBridge.takeSeries()?.let { viewModel.openSeries(it) }
@@ -132,6 +133,18 @@ fun VodScreen(
             val open = state.openSeries
             when {
                 open != null -> EpisodesPanel(
+                    // fIPTV (wie mtivi): ganze Staffel herunterladen (Handy)
+                    onDownloadSeason = if (isTouch) ({
+                        val ctx = context
+                        var ok = 0
+                        state.seasonEpisodes.forEach { ep ->
+                            val url = viewModel.episodeUrl(ep) ?: return@forEach
+                            val title = open.name + " S" + ep.season.toString().padStart(2, '0') + "E" + ep.episode.toString().padStart(2, '0') +
+                                (ep.title.takeIf { it.isNotBlank() }?.let { " – $it" } ?: "")
+                            if (com.arflix.tv.fiptv.rec.FiptvLibrary.startDownload(ctx, title, url, emptyMap())) ok++
+                        }
+                        android.widget.Toast.makeText(ctx, if (ok > 0) "$ok Folgen werden heruntergeladen (siehe Aufnahmen und Downloads)" else "Download nicht möglich", android.widget.Toast.LENGTH_LONG).show()
+                    }) else null,
                     state = state,
                     series = open,
                     onBack = { viewModel.closeSeries() },
@@ -231,6 +244,7 @@ private fun EpisodesPanel(
     onPlay: (VodEpisode) -> Unit,
     progressOf: (VodEpisode) -> FiptvResume.Entry? = { null },
     resumeChanges: Long = 0L,
+    onDownloadSeason: (() -> Unit)? = null,
 ) {
     val backFocus = remember { FocusRequester() }
     LaunchedEffect(series.id) { runCatching { backFocus.requestFocus() } }
@@ -244,9 +258,12 @@ private fun EpisodesPanel(
             Text(it, color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(10.dp))
-        if (state.seasons.size > 1) {
+        if (state.seasons.size > 1 || onDownloadSeason != null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.seasons) { s -> Pill("Staffel $s", s == state.season, { onSeason(s) }) }
+                if (state.seasons.size > 1) items(state.seasons) { s -> Pill("Staffel $s", s == state.season, { onSeason(s) }) }
+                if (onDownloadSeason != null && state.seasonEpisodes.isNotEmpty()) item {
+                    Pill("⬇ Staffel herunterladen (${state.seasonEpisodes.size})", false, onDownloadSeason)
+                }
             }
             Spacer(Modifier.height(10.dp))
         }

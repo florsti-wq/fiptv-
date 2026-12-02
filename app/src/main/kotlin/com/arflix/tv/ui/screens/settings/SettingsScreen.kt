@@ -346,7 +346,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
             listOf(39, 9, 45)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33) + LIVE_AI_SUBS_ROWS
         "playback" -> listOf(73, 74, 75, 76, 80, 64, 70, 82, 83, 84, 81, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
-        "appearance" -> listOf(62, 63, 65, 67, 68, 66, 17, 49, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69)
+        "appearance" -> listOf(62, 63, 85, 65, 67, 68, 66, 17, 49, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69)
         "profiles" -> listOf(19, 61)
         "network" -> listOf(77, 78, 79, 25, 26, 35)
         else -> emptyList()
@@ -1477,6 +1477,7 @@ fun SettingsScreen(
                                                 61 -> com.arflix.tv.fiptv.kids.KidsLimitBus.open()
                                                 62 -> com.arflix.tv.ui.components.FiptvTvRail.toggle()
                                                 63 -> com.arflix.tv.fiptv.live.FiptvChannelCleanup.toggle()
+                                                85 -> { com.arflix.tv.fiptv.FiptvTitleWords.editRequested = true }
                                                 65 -> com.arflix.tv.fiptv.FiptvEffects.toggleAnimations()
                                                 66 -> com.arflix.tv.fiptv.FiptvEffects.toggleSounds()
                                                 67 -> com.arflix.tv.fiptv.FiptvSpace.cycleMode()
@@ -7066,6 +7067,7 @@ private fun TvGeneralSettingsRows(
                 72 -> SettingsToggleRow("Bild-in-Bild (Handy)", "Beim Verlassen der App läuft das Video in einem kleinen Fenster weiter", com.arflix.tv.fiptv.FiptvPip.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvPip.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 69 -> SettingsRow(Icons.Default.Info, "Letzter Absturzbericht", "Angaben zum letzten Absturz anzeigen, falls du einen Fehler melden möchtest", com.arflix.tv.fiptv.FiptvEffects.lastCrashLabel(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvEffects.openLastCrash() }, Modifier.settingsFocusSlot(localIndex))
                 66 -> SettingsToggleRow("Töne", "Startklang, leises Klicken beim Navigieren, Ton bei OK und beim Merken von Favoriten", com.arflix.tv.fiptv.FiptvEffects.sounds, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvEffects.toggleSounds() }, Modifier.settingsFocusSlot(localIndex))
+                85 -> SettingsRow(Icons.Default.Edit, "Wörter aus Titeln entfernen", "Eigene Wörter aus Sender-, Film- und Serientiteln ausblenden (z. B. „DE:“, „[MULTI]“)", com.arflix.tv.fiptv.FiptvTitleWords.label(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTitleWords.editRequested = true }, Modifier.settingsFocusSlot(localIndex))
                 63 -> SettingsToggleRow("Senderliste aufräumen", "Gleiche Sender zusammenfassen, Länderkürzel und Trenner ausblenden, echte Auflösung anzeigen", com.arflix.tv.fiptv.live.FiptvChannelCleanup.enabledState.value, focusedIndex == localIndex, { com.arflix.tv.fiptv.live.FiptvChannelCleanup.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 62 -> SettingsToggleRow("Menü links", "Hauptmenü als schmale Leiste links (nur Icons) statt oben", com.arflix.tv.ui.components.FiptvTvRail.enabled, focusedIndex == localIndex, { com.arflix.tv.ui.components.FiptvTvRail.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 61 -> SettingsRow(Icons.Default.Schedule, "Kinder-Zeitlimit", "Tägliche Fernsehzeit für Kinderprofile (Eltern-PIN)", "Einstellen", focusedIndex == localIndex, { com.arflix.tv.fiptv.kids.KidsLimitBus.open() }, Modifier.settingsFocusSlot(localIndex))

@@ -58,11 +58,11 @@ object FiptvChannelCleanup {
     private val SEPARATOR = Regex("""^\s*[#=*\-_~•|]{3,}.*|.*[#=*\-_~]{4,}\s*$""")
 
     fun displayName(name: String): String {
-        if (!enabled) return name
+        if (!enabled) return com.arflix.tv.fiptv.FiptvTitleWords.apply(name)
         var n = name.replace(PIPE_PREFIX, "").replace(PREFIX, "")
         n = n.replace(TAGS, " ").replace(DECOR, " ").replace(QUALITY, " ")
         n = n.replace(SPACES, " ").trim().trim('-', '|', ':', '•', '–').trim()
-        return n.ifBlank { name.trim() }
+        return com.arflix.tv.fiptv.FiptvTitleWords.apply(n.ifBlank { name.trim() })
     }
 
     fun isSeparator(name: String): Boolean = enabled && SEPARATOR.matches(name.trim())

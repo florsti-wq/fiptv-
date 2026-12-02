@@ -1948,4 +1948,5 @@
     <string name="fiptv_bg_bordeaux">Bordeaux</string>
     <string name="fiptv_bg_brown">Schokobraun</string>
     <string name="fiptv_bg_graphite">Graphit</string>
+    <string name="component_ctx_mark_show_watched">Ganze Serie als angesehen markieren</string>
 </resources>

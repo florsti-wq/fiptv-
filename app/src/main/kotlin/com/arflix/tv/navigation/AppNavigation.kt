@@ -967,6 +967,7 @@ fun AppNavigation(
     // fIPTV: Tor-Hinweise für gefolgte Teams (nicht im Kinderprofil)
     com.arflix.tv.fiptv.sport.FiptvGoalAlertHost(enabled = !isKidsProfile)
     com.arflix.tv.fiptv.FiptvSleepWarning()
+    com.arflix.tv.fiptv.FiptvTitleWordsDialog()
 
     // fIPTV: Hinweis kurz vor gemerkten Sendungen (nicht im Kinderprofil)
     com.arflix.tv.fiptv.reminders.FiptvReminderHost(enabled = !isKidsProfile) { channelId ->

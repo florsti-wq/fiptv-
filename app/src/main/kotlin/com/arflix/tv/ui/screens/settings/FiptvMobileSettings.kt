@@ -1,6 +1,7 @@
 package com.arflix.tv.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.LiveTv
@@ -151,6 +152,13 @@ internal fun FiptvMobilePlaybackRows() {
 @Composable
 internal fun FiptvMobileAppearanceRows() {
     MobileSettingsCategory(title = "FIPTV") {
+        MobileSettingsRow(
+            icon = Icons.Default.Edit,
+            title = "Wörter aus Titeln entfernen",
+            subtitle = "Eigene Wörter aus Sender-, Film- und Serientiteln ausblenden",
+            value = com.arflix.tv.fiptv.FiptvTitleWords.label(),
+            onClick = { com.arflix.tv.fiptv.FiptvTitleWords.editRequested = true },
+        )
         MobileSettingsRow(
             icon = Icons.Default.AutoAwesome,
             title = "Animationen",

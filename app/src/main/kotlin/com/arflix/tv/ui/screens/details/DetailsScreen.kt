@@ -1246,7 +1246,8 @@ fun DetailsScreen(
             },
             onDismiss = {
                 showSeasonContextMenu = false
-            }
+            },
+            onMarkShowWatched = { viewModel.markShowWatched() },
         )
 
         listPicker?.let { picker ->

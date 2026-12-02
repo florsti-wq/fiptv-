@@ -2697,6 +2697,17 @@ class DetailsViewModel @Inject constructor(
         }
     }
 
+    /** fIPTV (wie mtivi): alle Staffeln nacheinander als gesehen markieren. */
+    fun markShowWatched() {
+        val total = _uiState.value.totalSeasons.coerceAtLeast(1)
+        viewModelScope.launch {
+            for (season in 1..total) {
+                markSeasonWatched(season)
+                kotlinx.coroutines.delay(1_500)
+            }
+        }
+    }
+
     fun markSeasonWatched(season: Int) {
         if (currentMediaType != MediaType.TV) return
         val currentItem = _uiState.value.item ?: return

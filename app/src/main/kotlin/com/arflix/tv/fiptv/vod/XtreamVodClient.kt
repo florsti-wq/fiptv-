@@ -187,7 +187,7 @@ class XtreamVodClient(private val account: XtreamAccount) {
                 val sid = id ?: continue
                 if (added <= 0L || name.isEmpty() || !seenTmdb.add(t)) continue
                 if (heap.size >= limit && added <= (heap.peek()?.added ?: 0L)) continue
-                heap.add(VodMovie(sid, name, icon, rating, ext ?: "mp4", t, null, added))
+                heap.add(VodMovie(sid, com.arflix.tv.fiptv.FiptvTitleWords.apply(name), icon, rating, ext ?: "mp4", t, null, added))
                 if (heap.size > limit) heap.poll()
             }
         }
@@ -209,7 +209,7 @@ class XtreamVodClient(private val account: XtreamAccount) {
             val id = o.int("stream_id") ?: return@mapNotNull null
             VodMovie(
                 id = id,
-                name = o.str("name") ?: "Film $id",
+                name = com.arflix.tv.fiptv.FiptvTitleWords.apply(o.str("name") ?: "Film $id"),
                 poster = o.img("stream_icon") ?: o.img("cover"),
                 rating = o.str("rating")?.takeIf { it != "0" && it != "0.0" },
                 extension = o.str("container_extension") ?: "mp4",
@@ -227,7 +227,7 @@ class XtreamVodClient(private val account: XtreamAccount) {
             val id = o.int("series_id") ?: return@mapNotNull null
             VodSeries(
                 id = id,
-                name = o.str("name") ?: "Serie $id",
+                name = com.arflix.tv.fiptv.FiptvTitleWords.apply(o.str("name") ?: "Serie $id"),
                 poster = o.img("cover") ?: o.img("stream_icon"),
                 rating = o.str("rating")?.takeIf { it != "0" && it != "0.0" },
                 plot = o.str("plot"),

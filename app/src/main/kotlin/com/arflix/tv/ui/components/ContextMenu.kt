@@ -91,6 +91,8 @@ object ContextActions {
     val removeWatchlist = ContextAction("remove_watchlist", R.string.remove_from_watchlist, Icons.Default.Bookmark, TextSecondary)
     val viewDetails = ContextAction("view_details", R.string.component_ctx_view_details, Icons.Default.Info, TextPrimary)
     val markSeasonWatched = ContextAction("mark_season_watched", R.string.component_ctx_mark_season_watched, Icons.Default.Check, AccentGreen)
+    /** fIPTV (wie mtivi): ganze Serie */
+    val markShowWatched = ContextAction("mark_show_watched", R.string.component_ctx_mark_show_watched, Icons.Default.Check, AccentGreen)
     val markSeasonUnwatched = ContextAction("mark_season_unwatched", R.string.component_ctx_mark_season_unwatched, Icons.Default.Clear, TextSecondary)
 }
 
@@ -425,20 +427,23 @@ fun SeasonContextMenu(
     seasonNumber: Int,
     onMarkSeasonWatched: () -> Unit,
     onMarkSeasonUnwatched: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onMarkShowWatched: (() -> Unit)? = null,
 ) {
     ContextMenu(
         isVisible = isVisible,
         title = stringResource(R.string.component_ctx_season_title, seasonNumber),
         subtitle = stringResource(R.string.component_ctx_quick_actions),
-        actions = listOf(
+        actions = listOfNotNull(
             ContextActions.markSeasonWatched,
-            ContextActions.markSeasonUnwatched
+            ContextActions.markSeasonUnwatched,
+            onMarkShowWatched?.let { ContextActions.markShowWatched },
         ),
         onAction = { action ->
             when (action.id) {
                 "mark_season_watched" -> onMarkSeasonWatched()
                 "mark_season_unwatched" -> onMarkSeasonUnwatched()
+                "mark_show_watched" -> onMarkShowWatched?.invoke()
             }
             onDismiss()
         },
