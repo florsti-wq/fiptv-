@@ -127,6 +127,7 @@ class SportSourceFinder @Inject constructor(
             }
 
             // 3) Sender laden, doppelte Adressen entfernen, sortieren
+            val prefs = FiptvSportPrefs.state.value
             val ids = found.values.flatMap { it.keys }.toSet()
             val channels = ids.chunked(400).flatMap { iptv.pagedChannelsByIds(it) }.associateBy { it.id }
             found.mapValues { (_, m) ->
@@ -134,7 +135,11 @@ class SportSourceFinder @Inject constructor(
                     val ch = channels[cid] ?: return@mapNotNull null
                     TvSource(ch, v.first, v.second, uhd.containsMatchIn(" ${norm(ch.name)} "))
                 }
-                    .sortedWith(compareByDescending<TvSource> { it.score }.thenByDescending { it.uhd }
+                    .sortedWith(compareByDescending<TvSource> { it.score }
+                        // fIPTV (wie mtivi): Sender in der gewünschten Sprache und bester Qualität zuerst
+                        .thenByDescending { prefs.language.isNotBlank() && channelLanguage("${it.channel.name} ${it.channel.group}") == prefs.language }
+                        .thenByDescending { prefs.qualityFirst && it.uhd }
+                        .thenByDescending { prefs.qualityFirst && Regex("(?i)\\b(fhd|1080)").containsMatchIn(it.channel.name) }
                         .thenByDescending { it.programme?.isLive(now) == true }.thenBy { it.channel.name })
                     .distinctBy { it.channel.streamUrl }
                     .take(15)
@@ -265,6 +270,8 @@ class SportSourceFinder @Inject constructor(
         /** Suchmuster für Sendungen im TV-Programm (auf normalisiertem Text) */
         val F1_PATTERN = Regex(" (formel 1|formula 1|formula one|f1|grand prix|qualifying) ")
         val TENNIS_PATTERN = Regex(" (tennis|atp|wta|davis cup|billie jean king|wimbledon|roland garros|french open|us open|australian open|laver cup|united cup) ")
+        val GOLF_PATTERN = Regex(" (golf|pga|lpga|ryder cup|solheim cup|dp world tour|liv golf|masters|open championship) ")
+        val FIGHT_PATTERN = Regex(" (ufc|mma|boxen|boxing|boxkampf|bellator|pfl|kickboxen|kickboxing|glory|oktagon|ksw) ")
         val WRESTLING_PATTERN = Regex(" (wwe|aew|wrestling|smackdown|raw|nxt|dynamite|collision|rampage|royal rumble|wrestlemania|summerslam|survivor series) ")
 
         private val football = Regex(" (bundesliga|champions|league|uefa|fussball|football|soccer|liga|pokal|live|spieltag|cup) ")

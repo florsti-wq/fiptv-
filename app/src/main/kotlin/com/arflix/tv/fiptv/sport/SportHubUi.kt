@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tv
@@ -116,7 +117,7 @@ private const val SOON_MS = 3 * 3600_000L
 
 internal class HubEntry(val game: SportMatch? = null, val event: SportGuideEvent? = null) {
     val id: String = game?.let { "g" + it.id } ?: ("e" + event!!.id)
-    val sport: HubSport get() = if (game != null) HubSport.FOOTBALL else event!!.sport
+    val sport: HubSport get() = game?.league?.hub ?: event!!.sport
     val startMs: Long get() = game?.startMs ?: event!!.startMs
     val home: String? get() = game?.home?.team?.name ?: event?.home
     val away: String? get() = game?.away?.team?.name ?: event?.away
@@ -175,13 +176,15 @@ internal fun SportHubPage(
     var filter by rememberSaveable { mutableStateOf("all") }
     var focusedId by rememberSaveable { mutableStateOf<String?>(null) }
     val reminders by FiptvReminders.keys.collectAsState()
+    val sportPrefs by FiptvSportPrefs.state.collectAsState()
 
-    val all = remember(state.hubGames, state.hubEvents, now / 60_000L) {
-        state.hubGames.map { HubEntry(game = it) } +
-            state.hubEvents.filter { it.endMs > now || dayOff(it.startMs) < 0 }.map { HubEntry(event = it) }
+    val all = remember(state.hubGames, state.hubEvents, now / 60_000L, sportPrefs.hiddenSports) {
+        (state.hubGames.map { HubEntry(game = it) } +
+            state.hubEvents.filter { it.endMs > now || dayOff(it.startMs) < 0 }.map { HubEntry(event = it) })
+            .filter { sportPrefs.visible(it.sport) }
     }
     val followedKeys = remember(state.followed) { state.followed.flatMap { SportSourceFinder.keywords(it) }.toSet() }
-    fun mine(e: HubEntry): Boolean = e.game?.let { g -> state.isFollowed(g.home.team.id) || state.isFollowed(g.away.team.id) }
+    fun mine(e: HubEntry): Boolean = e.game?.let { g -> state.isFollowed(g.home.team.id) || state.isFollowed(g.away.team.id) || sportPrefs.followsLeague(g.league) || g.id in sportPrefs.pins }
         ?: e.event?.let { ev -> val t = SportSourceFinder.norm(ev.title); followedKeys.any { t.contains(" $it ") } } ?: false
     val ofDay = all.filter { e ->
         val off = dayOff(e.startMs)
@@ -220,7 +223,7 @@ internal fun SportHubPage(
     val filters = buildList {
         add(Filter("all", "Alle", ofDay.size, ofDay.count { it.live(now) }, null, com.arflix.tv.fiptv.FiptvIcons.Overview))
         val mineList = ofDay.filter { mine(it) }
-        add(Filter("mine", "Meine Teams", mineList.size, mineList.count { it.live(now) }, null, Icons.Filled.Star))
+        add(Filter("mine", "Meine", mineList.size, mineList.count { it.live(now) }, null, Icons.Filled.Star))
         ofDay.groupBy { it.sport }.entries.sortedWith(compareByDescending<Map.Entry<HubSport, List<HubEntry>>> { it.key == HubSport.FOOTBALL }
             .thenByDescending { it.value.size })
             .forEach { (s, v) -> add(Filter(s.name, s.label, v.size, v.count { it.live(now) }, s, null)) }
@@ -242,6 +245,10 @@ internal fun SportHubPage(
                 add(HeroAction("watch", if (src != null && src.count > 0) "Ansehen · ${src.count}" else "Ansehen", Icons.Filled.PlayArrow, primary = true) { onOpenGame(g) })
             }
             add(HeroAction("details", "Spieldetails", Icons.Filled.Info, primary = g.isFinished) { onDetails(g) })
+            if (!g.isFinished) {
+                val pinned = g.id in sportPrefs.pins
+                add(HeroAction("pin", if (pinned) "Angeheftet" else "Anheften", Icons.Filled.PushPin, active = pinned) { FiptvSportPrefs.togglePin(context, g) })
+            }
             listOf(g.home.team, g.away.team).forEach { t ->
                 val on = state.isFollowed(t.id)
                 add(HeroAction("follow-${t.id}", hubTeamCode(t.name), if (on) Icons.Filled.Star else Icons.Filled.StarBorder, active = on) { onFollow(t) })

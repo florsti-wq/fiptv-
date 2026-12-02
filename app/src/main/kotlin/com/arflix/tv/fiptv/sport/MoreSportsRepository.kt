@@ -32,6 +32,19 @@ data class TennisMatch(val id: String, val round: String, val startMs: Long, val
 data class TennisTournament(val id: String, val name: String, val major: Boolean, val startMs: Long, val matches: List<TennisMatch>)
 data class TennisRank(val rank: Int, val name: String, val points: String, val flag: String?, val trend: String)
 
+// ---------- Golf ----------
+
+data class GolfPlayer(val position: String, val name: String, val flag: String?, val toPar: String, val today: String, val thru: String, val rounds: List<String>)
+data class GolfTournament(val id: String, val name: String, val startMs: Long, val endMs: Long, val state: String, val detail: String, val venue: String, val players: List<GolfPlayer>)
+
+// ---------- Kampfsport (UFC) ----------
+
+data class Fighter(val name: String, val flag: String?, val record: String, val winner: Boolean)
+data class FightBout(val id: String, val weight: String, val segment: String, val f1: Fighter, val f2: Fighter, val state: String, val detail: String, val startMs: Long)
+data class FightNight(val id: String, val name: String, val startMs: Long, val venue: String, val bouts: List<FightBout>) {
+    val state: String get() = when { bouts.any { it.state == "in" } -> "in"; bouts.isNotEmpty() && bouts.all { it.state == "post" } -> "post"; else -> "pre" }
+}
+
 // ---------- Wrestling ----------
 
 data class WrestlingShow(val promotion: String, val name: String, val startMs: Long, val venue: String, val image: String?, val card: String) {
@@ -215,6 +228,109 @@ object MoreSportsRepository {
         r.contains("3rd Round", true) -> "3. Runde"
         r.contains("4th Round", true) -> "4. Runde"
         else -> r
+    }
+
+    // ---------- Golf ----------
+
+    /** Laufendes bzw. nächstes Turnier mit Rangliste, danach die übrigen Turniere der Saison. [tour] = pga, lpga, eur */
+    suspend fun golf(tour: String): List<GolfTournament> {
+        val j = get("$SITE/golf/$tour/scoreboard")
+        val current = j.optJSONArray("events").objects().map { e ->
+            val comp = e.optJSONArray("competitions")?.optJSONObject(0)
+            val st = (comp?.optJSONObject("status") ?: e.optJSONObject("status"))?.optJSONObject("type")
+            val players = comp?.optJSONArray("competitors").objects().mapIndexed { i, c ->
+                val a = c.optJSONObject("athlete")
+                val status = c.optJSONObject("status")
+                val score = when (val v = c.opt("score")) {
+                    is JSONObject -> v.optString("displayValue")
+                    is String -> v
+                    is Number -> v.toString()
+                    else -> ""
+                }
+                val rounds = c.optJSONArray("linescores").objects().map { it.optString("displayValue").ifBlank { it.optString("value") } }.filter { it.isNotBlank() }
+                GolfPlayer(
+                    position = status?.optJSONObject("position")?.optString("displayName")?.takeIf { it.isNotBlank() } ?: (c.optInt("order", i + 1)).toString(),
+                    name = a?.optString("displayName").orEmpty(),
+                    flag = a?.optJSONObject("flag")?.optString("href")?.takeIf { it.isNotBlank() },
+                    toPar = score.ifBlank { "E" },
+                    today = rounds.lastOrNull().orEmpty(),
+                    thru = status?.optString("displayValue")?.takeIf { it.isNotBlank() } ?: status?.optInt("thru", 0)?.takeIf { it > 0 }?.toString().orEmpty(),
+                    rounds = c.optJSONArray("linescores").objects().mapNotNull { r -> r.optInt("value", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE && it > 0 }?.toString() },
+                )
+            }
+            GolfTournament(
+                id = e.optString("id"), name = e.optString("name"),
+                startMs = parseTime(e.optString("date")), endMs = parseTime(e.optString("endDate")),
+                state = st?.optString("state").orEmpty(), detail = st?.optString("detail").orEmpty(),
+                venue = comp?.optJSONObject("venue")?.optString("fullName").orEmpty().ifBlank { e.optJSONArray("venues")?.optJSONObject(0)?.optString("fullName").orEmpty() },
+                players = players,
+            )
+        }
+        val calendar = j.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("calendar").objects().mapNotNull { c ->
+            val start = parseTime(c.optString("startDate")).takeIf { it > 0 } ?: return@mapNotNull null
+            val end = parseTime(c.optString("endDate"))
+            val now = System.currentTimeMillis()
+            GolfTournament(
+                id = c.optString("id").ifBlank { c.optString("label") }, name = c.optString("label"), startMs = start, endMs = end,
+                state = when { end in 1 until now -> "post"; start <= now -> "in"; else -> "pre" }, detail = "", venue = "", players = emptyList(),
+            )
+        }.filter { cal -> current.none { it.name == cal.name } }
+        return current + calendar.sortedBy { it.startMs }
+    }
+
+    // ---------- Kampfsport (UFC) ----------
+
+    /** UFC-Kampfabende dieses und des nächsten Monats mit allen Kämpfen. */
+    suspend fun ufcNights(): List<FightNight> = coroutineScope {
+        val today = LocalDate.now()
+        val months = listOf(today.minusDays(10), today, today.plusMonths(1)).map { "%04d%02d".format(it.year, it.monthValue) }.distinct()
+        months.map { m -> async { runCatching { get("$SITE/mma/ufc/scoreboard?dates=$m") }.getOrNull() } }.awaitAll().filterNotNull()
+            .flatMap { j -> j.optJSONArray("events").objects() }
+            .distinctBy { it.optString("id") }
+            .map { e ->
+                val bouts = e.optJSONArray("competitions").objects().mapNotNull { c ->
+                    val cs = c.optJSONArray("competitors").objects()
+                    if (cs.size < 2) return@mapNotNull null
+                    fun fighter(o: JSONObject): Fighter {
+                        val a = o.optJSONObject("athlete")
+                        return Fighter(
+                            name = a?.optString("displayName").orEmpty().ifBlank { "offen" },
+                            flag = a?.optJSONObject("flag")?.optString("href")?.takeIf { it.isNotBlank() },
+                            record = o.optJSONArray("records")?.optJSONObject(0)?.optString("summary").orEmpty(),
+                            winner = o.optBoolean("winner"),
+                        )
+                    }
+                    val st = c.optJSONObject("status")?.optJSONObject("type")
+                    FightBout(
+                        id = c.optString("id"),
+                        weight = germanWeight(c.optJSONObject("type")?.optString("abbreviation").orEmpty().ifBlank { c.optJSONObject("type")?.optString("text").orEmpty() }),
+                        segment = c.optJSONObject("cardSegment")?.optString("description").orEmpty().let {
+                            when { it.contains("Main", true) -> "Hauptkarte"; it.contains("Early", true) -> "Early Prelims"; it.contains("Prelim", true) -> "Vorkämpfe"; else -> it }
+                        },
+                        f1 = fighter(cs[0]), f2 = fighter(cs[1]),
+                        state = st?.optString("state").orEmpty(),
+                        detail = st?.optString("shortDetail").orEmpty(),
+                        startMs = parseTime(c.optString("date")),
+                    )
+                }.reversed() // Hauptkampf zuerst
+                FightNight(
+                    id = e.optString("id"), name = e.optString("name"), startMs = parseTime(e.optString("date")),
+                    venue = e.optJSONArray("competitions")?.optJSONObject(0)?.optJSONObject("venue")?.optString("fullName").orEmpty(),
+                    bouts = bouts,
+                )
+            }
+            .filter { it.startMs > System.currentTimeMillis() - 10 * 24 * 3600_000L }
+            .sortedWith(compareByDescending<FightNight> { it.state == "in" }.thenBy { if (it.state == "post") Long.MAX_VALUE - it.startMs else it.startMs })
+    }
+
+    private fun germanWeight(w: String): String {
+        val m = listOf("Heavyweight" to "Schwergewicht", "Light Heavyweight" to "Halbschwergewicht", "Middleweight" to "Mittelgewicht",
+            "Welterweight" to "Weltergewicht", "Lightweight" to "Leichtgewicht", "Featherweight" to "Federgewicht",
+            "Bantamweight" to "Bantamgewicht", "Flyweight" to "Fliegengewicht", "Strawweight" to "Strohgewicht")
+        val women = w.contains("Women", true)
+        // längere Namen zuerst prüfen (Light Heavyweight vor Heavyweight)
+        val hit = m.sortedByDescending { it.first.length }.firstOrNull { w.contains(it.first, true) }?.second ?: return w
+        return if (women) "$hit (Frauen)" else hit
     }
 
     // ---------- Wrestling ----------

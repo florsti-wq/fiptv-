@@ -77,6 +77,10 @@ class FiptvGoalWatcherViewModel @Inject constructor(
 ) : ViewModel() {
     private val _alert = MutableStateFlow<GoalAlert?>(null)
     val alert: StateFlow<GoalAlert?> = _alert.asStateFlow()
+    /** Angeheftete Spiele mit aktuellem Stand (überall sichtbar, auch im Player) */
+    private val _pinned = MutableStateFlow<List<SportMatch>>(emptyList())
+    val pinned: StateFlow<List<SportMatch>> = _pinned.asStateFlow()
+    private val reminded = HashSet<String>()
 
     private var schedule: List<SportMatch> = emptyList()
     private var scheduleAt = 0L
@@ -104,10 +108,12 @@ class FiptvGoalWatcherViewModel @Inject constructor(
 
     /** @return Wartezeit bis zur nächsten Prüfung */
     private suspend fun tick(): Long {
-        if (!FiptvGoalAlerts.enabled(context)) return 5 * 60_000L
+        val prefs = FiptvSportPrefs.load(context)
+        val alertsOn = FiptvGoalAlerts.enabled(context)
         val raw = context.settingsDataStore.data.first()[profileManager.profileStringKey(SportViewModel.PREF_NAME)]
-        val followed = runCatching { SportViewModel.decode(raw) }.getOrDefault(emptyList())
-        if (followed.isEmpty()) return 10 * 60_000L
+        val followed = if (alertsOn) runCatching { SportViewModel.decode(raw) }.getOrDefault(emptyList()) else emptyList()
+        val pins = prefs.pins
+        if (followed.isEmpty() && pins.isEmpty()) { _pinned.value = emptyList(); return 5 * 60_000L }
         val followedIds = followed.map { it.id }.toSet()
         val now = System.currentTimeMillis()
 
@@ -119,27 +125,45 @@ class FiptvGoalWatcherViewModel @Inject constructor(
                 .distinctBy { it.id }
             scheduleAt = now; scheduleKey = key
         }
-        val active = schedule.filter { it.isLive || (it.state != "post" && now in (it.startMs - 10 * 60_000L)..(it.startMs + 150 * 60_000L)) }
-        if (active.isEmpty()) {
-            val next = schedule.filter { it.state == "pre" && it.startMs > now }.minOfOrNull { it.startMs }
-            return if (next == null) 15 * 60_000L else (next - now - 10 * 60_000L).coerceIn(60_000L, 15 * 60_000L)
+
+        // Erinnerung kurz vor Anpfiff (gefolgte Teams und angeheftete Spiele)
+        if (prefs.kickoffLead > 0) {
+            val lead = prefs.kickoffLead * 60_000L
+            (schedule + _pinned.value).filter { it.state == "pre" && it.startMs - now in 0..lead && reminded.add(it.id) }.forEach { g ->
+                val min = ((g.startMs - now) / 60_000L).coerceAtLeast(1)
+                queue += GoalAlert("${g.id}:soon", "Gleich geht's los – in $min Min.", g, "${g.league.label} · ${SportRepository.formatTime(g.startMs)} Uhr",
+                    g.home.team.id in followedIds || g.away.team.id in followedIds)
+            }
         }
 
-        // Nur die Spieltage der Wettbewerbe mit laufenden Spielen abfragen
-        for (league in active.map { it.league }.distinct()) {
+        // Angeheftete Spiele: Spieltage ihrer Wettbewerbe
+        val pinLeagues = pins.values.mapNotNull { SportLeague.byCode(it) }.distinct()
+        val active = schedule.filter { it.isLive || (it.state != "post" && now in (it.startMs - 10 * 60_000L)..(it.startMs + 150 * 60_000L)) }
+        val leagues = (active.map { it.league } + pinLeagues).distinct()
+        if (leagues.isEmpty()) {
+            val next = schedule.filter { it.state == "pre" && it.startMs > now }.minOfOrNull { it.startMs }
+            return if (next == null) 15 * 60_000L else (next - now - (prefs.kickoffLead.coerceAtLeast(10)) * 60_000L).coerceIn(60_000L, 15 * 60_000L)
+        }
+
+        val pinnedNow = ArrayList<SportMatch>()
+        for (league in leagues) {
             val games = runCatching { SportRepository.currentScoreboard(league) }.getOrDefault(emptyList())
             for (g in games) {
-                if (g.home.team.id !in followedIds && g.away.team.id !in followedIds) continue
+                val isPinned = g.id in pins
+                if (isPinned) pinnedNow += g
+                if (g.home.team.id !in followedIds && g.away.team.id !in followedIds && !isPinned) continue
                 val before = known[g.id]
                 known[g.id] = Triple(g.home.score, g.away.score, g.state)
                 schedule = schedule.map { if (it.id == g.id) g else it }
-                if (before == null) continue
+                if (before == null || !alertsOn) continue
                 val (h0, a0, s0) = before
                 val h = g.home.score?.toIntOrNull() ?: 0
                 val a = g.away.score?.toIntOrNull() ?: 0
                 val hOld = h0?.toIntOrNull() ?: 0
                 val aOld = a0?.toIntOrNull() ?: 0
-                if (h > hOld || a > aOld) {
+                // Tore melden nur bei Sportarten mit wenigen Treffern (Fußball, Eishockey)
+                val goalSport = league.soccer || league.sport == "hockey"
+                if (goalSport && (h > hOld || a > aOld)) {
                     val scorerSide = if (h > hOld) g.home.team else g.away.team
                     val scorer = withTimeoutOrNull(6_000) {
                         runCatching {
@@ -155,17 +179,59 @@ class FiptvGoalWatcherViewModel @Inject constructor(
                         line = scorer ?: g.detail,
                         forFollowed = scorerSide.id in followedIds,
                     )
-                } else if (h < hOld || a < aOld) {
+                } else if (goalSport && (h < hOld || a < aOld)) {
                     queue += GoalAlert("${g.id}:var:$h:$a", "Tor zurückgenommen (VAR)", g, g.detail, false)
                 }
                 if (s0 != "post" && g.state == "post") {
-                    queue += GoalAlert("${g.id}:end", "Abpfiff", g, g.league.label, false)
+                    queue += GoalAlert("${g.id}:end", if (league.soccer) "Abpfiff" else "Spielende", g, g.league.label, false)
                 } else if (s0 == "pre" && g.state == "in") {
-                    queue += GoalAlert("${g.id}:start", "Anpfiff", g, g.league.label, false)
+                    queue += GoalAlert("${g.id}:start", if (league.soccer) "Anpfiff" else "Spielbeginn", g, g.league.label, false)
                 }
             }
         }
-        return 40_000L
+        // Angeheftete Spiele, die nicht mehr im Spieltag stehen, behalten ihren letzten Stand
+        val missing = pins.keys - pinnedNow.map { it.id }.toSet()
+        _pinned.value = pinnedNow + _pinned.value.filter { it.id in missing }
+        // Beendete angeheftete Spiele nach 2 Stunden lösen
+        _pinned.value.filter { it.isFinished && now - it.startMs > 5 * 3600_000L }.forEach { FiptvSportPrefs.unpin(context, it.id) }
+        return if (_pinned.value.any { it.isLive } || active.isNotEmpty()) 40_000L else 3 * 60_000L
+    }
+
+    /** Sofort neu prüfen (z. B. nach dem Anheften). */
+    fun refreshNow() { viewModelScope.launch { runCatching { tick() } } }
+}
+
+/** Angeheftete Spielstände oben links – überall in der App, auch im Player. */
+@Composable
+fun FiptvPinnedScores(viewModel: FiptvGoalWatcherViewModel = hiltViewModel()) {
+    val pinned by viewModel.pinned.collectAsStateWithLifecycle()
+    val prefs by FiptvSportPrefs.state.collectAsStateWithLifecycle()
+    LaunchedEffect(prefs.pins.keys) { viewModel.refreshNow() }
+    val list = pinned.filter { it.id in prefs.pins }
+    if (list.isEmpty()) return
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(40, 24),
+        properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            list.forEach { m ->
+                Row(
+                    Modifier.background(Color(0xE6101620), RoundedCornerShape(10.dp))
+                        .border(1.dp, if (m.isLive) Color(0xFFFF3B30) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TeamLogo(m.home.team.logo, 20)
+                    Text(" ${m.home.score ?: "-"} : ${m.away.score ?: "-"} ", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TeamLogo(m.away.team.logo, 20)
+                    Text(
+                        "  " + if (m.isLive) SportRepository.statusText(m) else if (m.isFinished) "Ende" else SportRepository.formatTime(m.startMs),
+                        color = if (m.isLive) Color(0xFFFF6B60) else Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -173,6 +239,7 @@ class FiptvGoalWatcherViewModel @Inject constructor(
 @Composable
 fun FiptvGoalAlertHost(enabled: Boolean, viewModel: FiptvGoalWatcherViewModel = hiltViewModel()) {
     if (!enabled) return
+    FiptvPinnedScores(viewModel)
     val alert by viewModel.alert.collectAsStateWithLifecycle()
     LaunchedEffect(alert?.key) {
         if (alert != null) { delay(9_000); viewModel.dismiss() }
@@ -220,6 +287,6 @@ fun FiptvGoalAlertHost(enabled: Boolean, viewModel: FiptvGoalWatcherViewModel = 
 }
 
 @Composable
-private fun TeamLogo(url: String?) {
-    if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(26.dp))
+private fun TeamLogo(url: String?, size: Int = 26) {
+    if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp))
 }

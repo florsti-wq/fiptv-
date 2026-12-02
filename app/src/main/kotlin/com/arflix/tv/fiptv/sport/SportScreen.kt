@@ -107,11 +107,14 @@ fun SportScreen(
             // fIPTV: Sportarten
             item {
                 val root = state.stack.first()
-                Pill("Fußball", root is SportView.Football || root is SportView.League, { viewModel.showRoot(SportView.Football) }, icon = com.arflix.tv.fiptv.FiptvIcons.Football)
+                Pill("Ligen", root is SportView.Football || root is SportView.League, { viewModel.showRoot(SportView.Football) }, icon = com.arflix.tv.fiptv.FiptvIcons.Football)
             }
             item { Pill("Formel 1", state.stack.first() is SportView.F1, { viewModel.showRoot(SportView.F1()) }, icon = com.arflix.tv.fiptv.FiptvIcons.Formula1) }
             item { Pill("Tennis", state.stack.first() is SportView.Tennis, { viewModel.showRoot(SportView.Tennis()) }, icon = com.arflix.tv.fiptv.FiptvIcons.Tennis) }
+            item { Pill("Golf", state.stack.first() is SportView.Golf, { viewModel.showRoot(SportView.Golf()) }, icon = com.arflix.tv.fiptv.FiptvIcons.Trophy) }
+            item { Pill("Kampfsport", state.stack.first() is SportView.Fights, { viewModel.showRoot(SportView.Fights()) }, icon = com.arflix.tv.fiptv.FiptvIcons.Wrestling) }
             item { Pill("Wrestling", state.stack.first() is SportView.Wrestling, { viewModel.showRoot(SportView.Wrestling()) }, icon = com.arflix.tv.fiptv.FiptvIcons.Wrestling) }
+            item { Pill("Anpassen", state.stack.first() == SportView.Settings, { viewModel.showRoot(SportView.Settings) }, icon = com.arflix.tv.fiptv.FiptvIcons.Settings) }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -126,12 +129,15 @@ fun SportScreen(
             is SportView.F1 -> listOf(0 to "Rennwochenenden", 1 to "Fahrer-WM", 2 to "Team-WM", 3 to "Im TV")
             is SportView.Tennis -> listOf(0 to "Turniere", 1 to "Weltrangliste", 2 to "Im TV")
             is SportView.Wrestling -> listOf(0 to "Shows", 1 to "Im TV", 2 to "Videos")
+            is SportView.Golf -> listOf(0 to "Rangliste", 1 to "Turniere", 2 to "Im TV")
+            is SportView.Fights -> listOf(0 to "UFC-Kampfabende", 1 to "Im TV (Boxen, MMA …)")
             else -> emptyList()
         }
         if (subTabs.isNotEmpty()) {
             val current = when (view) {
                 is SportView.League -> view.tab; is SportView.F1 -> view.tab
-                is SportView.Tennis -> view.tab; is SportView.Wrestling -> view.tab; else -> -1
+                is SportView.Tennis -> view.tab; is SportView.Wrestling -> view.tab
+                is SportView.Golf -> view.tab; is SportView.Fights -> view.tab; else -> -1
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (view is SportView.League) item {
@@ -140,6 +146,12 @@ fun SportScreen(
                 if (view is SportView.Tennis) {
                     item { Pill("ATP Herren", view.tour == "atp", { viewModel.setTennisTour("atp") }, small = true) }
                     item { Pill("WTA Damen", view.tour == "wta", { viewModel.setTennisTour("wta") }, small = true) }
+                    item { Spacer(Modifier.width(12.dp)) }
+                }
+                if (view is SportView.Golf) {
+                    item { Pill("PGA Tour", view.tour == "pga", { viewModel.setGolfTour("pga") }, small = true) }
+                    item { Pill("DP World Tour", view.tour == "eur", { viewModel.setGolfTour("eur") }, small = true) }
+                    item { Pill("LPGA", view.tour == "lpga", { viewModel.setGolfTour("lpga") }, small = true) }
                     item { Spacer(Modifier.width(12.dp)) }
                 }
                 items(subTabs) { (i, label) -> Pill(label, current == i, { viewModel.setLeagueTab(i) }, small = true, icon = subTabIcon(label)) }
@@ -214,8 +226,23 @@ fun SportScreen(
                             else -> videoItems(state.videos)
                         }
                         is SportView.Team -> teamItems(view.team, state, viewModel)
-                        is SportView.Match -> state.detail?.let { matchDetailItems(it) }
+                        is SportView.Match -> state.detail?.let { d ->
+                            matchDetailItems(d)
+                            matchCentreItems(d, state.highlights, context,
+                                onTeam = { viewModel.open(SportView.Team(it)) },
+                                onWatch = { viewModel.open(SportView.Sources(d.match)) })
+                        }
                         is SportView.Event -> eventItems(view.event, context, onPlayChannel)
+                        is SportView.Golf -> when (view.tab) {
+                            0 -> golfLeaderboardItems(state.golf.firstOrNull { it.players.isNotEmpty() })
+                            1 -> golfScheduleItems(state.golf)
+                            else -> listingItems(state.tvListings, "Golf", context, onPlayChannel)
+                        }
+                        is SportView.Fights -> when (view.tab) {
+                            0 -> fightItems(state.fightNights)
+                            else -> listingItems(state.tvListings, "Kampfsport", context, onPlayChannel)
+                        }
+                        SportView.Settings -> sportSettingsItems(context)
                     }
                 }
             }
@@ -551,7 +578,7 @@ private fun LazyListScope.myTeams(state: SportUiState, vm: SportViewModel) {
 
 // ---------- Tabelle ----------
 
-private fun LazyListScope.tableItems(rows: List<SportTableRow>, highlightId: String?, onTeam: (SportTeam) -> Unit) {
+internal fun LazyListScope.tableItems(rows: List<SportTableRow>, highlightId: String?, onTeam: (SportTeam) -> Unit) {
     item {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Cell("#", 30); Spacer(Modifier.width(40.dp)); Text("Team", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -579,7 +606,7 @@ internal fun Cell(text: String, width: Int, bold: Boolean = false, color: Color 
 
 // ---------- Spiele ----------
 
-private fun LazyListScope.matchItems(matches: List<SportMatch>, grouped: Boolean, section: String = "", onMatch: (SportMatch) -> Unit) {
+internal fun LazyListScope.matchItems(matches: List<SportMatch>, grouped: Boolean, section: String = "", onMatch: (SportMatch) -> Unit) {
     if (matches.isEmpty()) {
         item { Text("Keine Spiele in diesem Zeitraum.", color = Muted, fontSize = 15.sp) }
         return

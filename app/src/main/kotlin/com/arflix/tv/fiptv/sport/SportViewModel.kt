@@ -43,6 +43,12 @@ sealed interface SportView {
     data class Match(val league: SportLeague, val eventId: String) : SportView
     /** Sport-Sendung aus dem TV-Programm (Sports-Hub): alle Sender */
     data class Event(val event: SportGuideEvent) : SportView
+    /** Golf: 0 Rangliste (laufendes Turnier), 1 Turniere, 2 Im TV; tour = pga/lpga/eur */
+    data class Golf(val tour: String = "pga", val tab: Int = 0) : SportView
+    /** Kampfsport (UFC): 0 Kampfabende, 1 Im TV */
+    data class Fights(val tab: Int = 0) : SportView
+    /** Sport anpassen: Sportarten, Ligen, Sender, Hinweise */
+    data object Settings : SportView
 }
 
 /** Übersicht je gefolgtem Team */
@@ -76,6 +82,10 @@ data class SportUiState(
     val wrestling: List<WrestlingShow> = emptyList(),
     val tvListings: List<TvSource> = emptyList(),
     val videos: List<com.arflix.tv.fiptv.youtube.YtVideo> = emptyList(),
+    val golf: List<GolfTournament> = emptyList(),
+    val fightNights: List<FightNight> = emptyList(),
+    /** Highlights zu einem beendeten Spiel (YouTube-Suche) */
+    val highlights: List<com.arflix.tv.fiptv.youtube.YtVideo> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
 ) {
@@ -102,6 +112,7 @@ class SportViewModel @Inject constructor(
     private fun teamsKey() = profileManager.profileStringKey(PREF_NAME)
 
     init {
+        FiptvSportPrefs.load(context)
         viewModelScope.launch {
             val followed = readFollowed()
             _state.update { it.copy(followed = followed) }
@@ -124,6 +135,9 @@ class SportViewModel @Inject constructor(
                     is SportView.Team -> s.matches.any { it.isLive }
                     is SportView.Match -> s.detail?.match?.isLive == true
                     is SportView.Event -> false
+                    is SportView.Golf -> v.tab == 0 && s.golf.firstOrNull()?.state == "in"
+                    is SportView.Fights -> v.tab == 0 && s.fightNights.any { n -> n.bouts.any { it.state == "in" } }
+                    SportView.Settings -> false
                 }
                 if (live && job?.isActive != true) load(quiet = true)
             }
@@ -158,9 +172,18 @@ class SportViewModel @Inject constructor(
             is SportView.F1 -> v.copy(tab = tab)
             is SportView.Tennis -> v.copy(tab = tab)
             is SportView.Wrestling -> v.copy(tab = tab)
+            is SportView.Golf -> v.copy(tab = tab)
+            is SportView.Fights -> v.copy(tab = tab)
             else -> return
         }
         _state.update { it.copy(stack = it.stack.dropLast(1) + next) }
+        load()
+    }
+
+    fun setGolfTour(tour: String) {
+        val v = _state.value.view as? SportView.Golf ?: return
+        if (v.tour == tour) return
+        _state.update { it.copy(stack = it.stack.dropLast(1) + v.copy(tour = tour)) }
         load()
     }
 
@@ -195,7 +218,11 @@ class SportViewModel @Inject constructor(
             try {
                 when (view) {
                     SportView.Hub -> {
-                        val games = SportLeague.entries.map { lg -> async { runCatching { SportRepository.matches(lg) }.getOrDefault(emptyList()) } }
+                        // fIPTV: nur eingeschaltete Ligen (Sport anpassen), dazu Ligen gefolgter Teams
+                        val prefs = FiptvSportPrefs.load(context)
+                        val ownLeagues = _state.value.followed.mapNotNull { SportLeague.byCode(it.league) }.toSet()
+                        val leagues = SportLeague.entries.filter { (prefs.enabled(it) || it in ownLeagues || prefs.followsLeague(it)) && prefs.visible(it.hub) }
+                        val games = leagues.map { lg -> async { runCatching { SportRepository.matches(lg) }.getOrDefault(emptyList()) } }
                             .awaitAll().flatten()
                         val now = System.currentTimeMillis()
                         val followedIds = _state.value.followed.map { it.id }.toSet()
@@ -206,7 +233,7 @@ class SportViewModel @Inject constructor(
                             .filter { it.league != SportLeague.CLUB_FRIENDLIES || it.home.team.id in followedIds || it.away.team.id in followedIds }
                             .distinctBy { it.id }
                             .sortedWith(compareByDescending<SportMatch> { it.isLive }.thenBy { it.startMs })
-                            .take(140)
+                            .take(260)
                         _state.update { it.copy(hubGames = hub) }
                         findSources(hub.filter { !it.isFinished }.take(80), force = quiet)
                         loadGuideEvents(hub, force = quiet)
@@ -263,9 +290,23 @@ class SportViewModel @Inject constructor(
                     }
                     is SportView.Match -> {
                         val d = SportRepository.matchDetail(view.league, view.eventId)
-                        _state.update { it.copy(detail = d) }
+                        _state.update { it.copy(detail = d, highlights = if (it.detail?.match?.id == d.match.id) it.highlights else emptyList()) }
+                        if (d.match.isFinished && _state.value.highlights.isEmpty() && com.arflix.tv.fiptv.youtube.YouTubeRepository.isConfigured) {
+                            val q = "${d.match.home.team.fullName.ifBlank { d.match.home.team.name }} ${d.match.away.team.fullName.ifBlank { d.match.away.team.name }} highlights"
+                            val vids = runCatching { com.arflix.tv.fiptv.youtube.YouTubeRepository.search(q).first.items.take(6) }.getOrDefault(emptyList())
+                            _state.update { it.copy(highlights = vids) }
+                        }
                     }
                     is SportView.Event -> Unit
+                    is SportView.Golf -> when (view.tab) {
+                        0, 1 -> MoreSportsRepository.golf(view.tour).let { g -> _state.update { it.copy(golf = g) } }
+                        else -> loadListings("golf", SportSourceFinder.GOLF_PATTERN)
+                    }
+                    is SportView.Fights -> when (view.tab) {
+                        0 -> MoreSportsRepository.ufcNights().let { n -> _state.update { it.copy(fightNights = n) } }
+                        else -> loadListings("fights", SportSourceFinder.FIGHT_PATTERN)
+                    }
+                    SportView.Settings -> Unit
                 }
                 _state.update { it.copy(loading = false) }
             } catch (e: kotlinx.coroutines.CancellationException) {

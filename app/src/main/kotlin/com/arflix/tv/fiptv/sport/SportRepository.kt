@@ -15,16 +15,25 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Gruppen der Fußball-Wettbewerbe */
-enum class LeagueGroup(val label: String) {
+/** Gruppen der Wettbewerbe (Fußball nach Regionen, andere Sportarten je Sportart) */
+enum class LeagueGroup(val label: String, val soccer: Boolean = true) {
     TOP("Top-Ligen Europas"),
     GERMANY("🇩🇪 Deutschland"),
     EUROPE("Europapokal"),
+    EUROPE_MORE("Weitere Ligen Europas"),
+    CUPS("Pokale"),
+    WORLD("Amerika, Asien & Welt"),
+    WOMEN("Frauen"),
     NATIONAL("Nationalmannschaften"),
     FRIENDLY("Freundschaftsspiele"),
+    BASKETBALL("Basketball", false),
+    HOCKEY("Eishockey", false),
+    US_FOOTBALL("American Football", false),
+    BASEBALL("Baseball", false),
+    AUSSIE("Australian Football", false),
 }
 
-/** Wettbewerbe, die fIPTV anzeigt (ESPN-Kürzel). */
+/** Wettbewerbe, die fIPTV anzeigt (ESPN-Sportart + Kürzel). [on] = standardmäßig im Sports-Hub. */
 enum class SportLeague(
     val code: String,
     val label: String,
@@ -34,6 +43,9 @@ enum class SportLeague(
     val hasStats: Boolean = true,
     /** Nationalmannschaften statt Vereine */
     val national: Boolean = false,
+    val sport: String = "soccer",
+    val hub: HubSport = HubSport.FOOTBALL,
+    val on: Boolean = true,
 ) {
     BUNDESLIGA("ger.1", "Bundesliga", "BL", LeagueGroup.TOP),
     PREMIER_LEAGUE("eng.1", "Premier League", "PL", LeagueGroup.TOP),
@@ -45,13 +57,62 @@ enum class SportLeague(
     CHAMPIONS_LEAGUE("uefa.champions", "Champions League", "CL", LeagueGroup.EUROPE),
     EUROPA_LEAGUE("uefa.europa", "Europa League", "EL", LeagueGroup.EUROPE),
     CONFERENCE_LEAGUE("uefa.europa.conf", "Conference League", "ECL", LeagueGroup.EUROPE),
+    SUPER_CUP("uefa.super_cup", "UEFA Super Cup", "SC", LeagueGroup.EUROPE, hasTable = false, hasStats = false),
+    // Weitere Ligen Europas
+    AUSTRIA("aut.1", "Österreich – Bundesliga", "AUT", LeagueGroup.EUROPE_MORE),
+    SWITZERLAND("sui.1", "Schweiz – Super League", "SUI", LeagueGroup.EUROPE_MORE),
+    NETHERLANDS("ned.1", "Niederlande – Eredivisie", "NED", LeagueGroup.EUROPE_MORE),
+    PORTUGAL("por.1", "Portugal – Liga Portugal", "POR", LeagueGroup.EUROPE_MORE),
+    BELGIUM("bel.1", "Belgien – Pro League", "BEL", LeagueGroup.EUROPE_MORE),
+    TURKEY("tur.1", "Türkei – Süper Lig", "TUR", LeagueGroup.EUROPE_MORE),
+    SCOTLAND("sco.1", "Schottland – Premiership", "SCO", LeagueGroup.EUROPE_MORE),
+    CHAMPIONSHIP("eng.2", "England – Championship", "EFL", LeagueGroup.EUROPE_MORE),
+    SEGUNDA("esp.2", "Spanien – LaLiga 2", "LL2", LeagueGroup.EUROPE_MORE, on = false),
+    SERIE_B("ita.2", "Italien – Serie B", "SB", LeagueGroup.EUROPE_MORE, on = false),
+    LIGUE_2("fra.2", "Frankreich – Ligue 2", "L2", LeagueGroup.EUROPE_MORE, on = false),
+    DENMARK("den.1", "Dänemark – Superliga", "DEN", LeagueGroup.EUROPE_MORE, on = false),
+    NORWAY("nor.1", "Norwegen – Eliteserien", "NOR", LeagueGroup.EUROPE_MORE, on = false),
+    SWEDEN("swe.1", "Schweden – Allsvenskan", "SWE", LeagueGroup.EUROPE_MORE, on = false),
+    GREECE("gre.1", "Griechenland – Super League", "GRE", LeagueGroup.EUROPE_MORE, on = false),
+    // Pokale
+    FA_CUP("eng.fa", "FA Cup", "FA", LeagueGroup.CUPS, hasTable = false),
+    LEAGUE_CUP("eng.league_cup", "EFL Cup", "EFL", LeagueGroup.CUPS, hasTable = false),
+    COPA_DEL_REY("esp.copa_del_rey", "Copa del Rey", "CDR", LeagueGroup.CUPS, hasTable = false),
+    COPPA_ITALIA("ita.coppa_italia", "Coppa Italia", "CI", LeagueGroup.CUPS, hasTable = false),
+    COUPE_DE_FRANCE("fra.coupe_de_france", "Coupe de France", "CDF", LeagueGroup.CUPS, hasTable = false, on = false),
+    // Welt
+    MLS("usa.1", "USA – MLS", "MLS", LeagueGroup.WORLD),
+    SAUDI("sau.1", "Saudi-Arabien – Pro League", "SPL", LeagueGroup.WORLD, on = false),
+    BRAZIL("bra.1", "Brasilien – Série A", "BRA", LeagueGroup.WORLD, on = false),
+    ARGENTINA("arg.1", "Argentinien – Liga Profesional", "ARG", LeagueGroup.WORLD, on = false),
+    MEXICO("mex.1", "Mexiko – Liga MX", "MEX", LeagueGroup.WORLD, on = false),
+    LIBERTADORES("conmebol.libertadores", "Copa Libertadores", "LIB", LeagueGroup.WORLD, on = false),
+    CLUB_WORLD_CUP("fifa.cwc", "FIFA Klub-WM", "KWM", LeagueGroup.WORLD),
+    // Frauen
+    WOMEN_CL("uefa.wchampions", "Champions League Frauen", "CLF", LeagueGroup.WOMEN, on = false),
+    WSL("eng.w.1", "England – Women's Super League", "WSL", LeagueGroup.WOMEN, on = false),
+    WOMEN_WORLD_CUP("fifa.wwc", "Frauen-Weltmeisterschaft", "WWM", LeagueGroup.WOMEN, national = true),
+    // Nationalmannschaften
     WORLD_CUP("fifa.world", "Weltmeisterschaft", "WM", LeagueGroup.NATIONAL, national = true),
     EURO("uefa.euro", "Europameisterschaft", "EM", LeagueGroup.NATIONAL, national = true),
     NATIONS_LEAGUE("uefa.nations", "UEFA Nations League", "UNL", LeagueGroup.NATIONAL, national = true),
     WC_QUALI_EUROPE("fifa.worldq.uefa", "WM-Qualifikation Europa", "WMQ", LeagueGroup.NATIONAL, national = true),
     EURO_QUALI("uefa.euroq", "EM-Qualifikation", "EMQ", LeagueGroup.NATIONAL, national = true),
     FRIENDLIES("fifa.friendly", "Länderspiele (Freundschaft)", "LS", LeagueGroup.FRIENDLY, hasTable = false, hasStats = false, national = true),
-    CLUB_FRIENDLIES("club.friendly", "Vereins-Testspiele", "TS", LeagueGroup.FRIENDLY, hasTable = false, hasStats = false);
+    CLUB_FRIENDLIES("club.friendly", "Vereins-Testspiele", "TS", LeagueGroup.FRIENDLY, hasTable = false, hasStats = false),
+    // Andere Sportarten (gleiche ESPN-Schnittstelle: Spielplan, Ergebnisse, Tabellen, Spieldetails)
+    NBA("nba", "NBA", "NBA", LeagueGroup.BASKETBALL, sport = "basketball", hub = HubSport.BASKETBALL),
+    WNBA("wnba", "WNBA", "WNBA", LeagueGroup.BASKETBALL, sport = "basketball", hub = HubSport.BASKETBALL, on = false),
+    NCAA_BASKETBALL("mens-college-basketball", "College-Basketball (NCAA)", "NCAA", LeagueGroup.BASKETBALL, hasTable = false, sport = "basketball", hub = HubSport.BASKETBALL, on = false),
+    NHL("nhl", "NHL", "NHL", LeagueGroup.HOCKEY, sport = "hockey", hub = HubSport.ICE_HOCKEY),
+    NFL("nfl", "NFL", "NFL", LeagueGroup.US_FOOTBALL, sport = "football", hub = HubSport.AMERICAN_FOOTBALL),
+    NCAA_FOOTBALL("college-football", "College Football (NCAA)", "CFB", LeagueGroup.US_FOOTBALL, hasTable = false, sport = "football", hub = HubSport.AMERICAN_FOOTBALL, on = false),
+    MLB("mlb", "MLB", "MLB", LeagueGroup.BASEBALL, sport = "baseball", hub = HubSport.BASEBALL),
+    AFL("afl", "AFL", "AFL", LeagueGroup.AUSSIE, sport = "australian-football", hub = HubSport.AUSSIE_RULES, on = false);
+
+    val soccer: Boolean get() = sport == "soccer"
+    /** Pfad in der ESPN-Schnittstelle, z. B. „soccer/ger.1“ */
+    val path: String get() = "$sport/$code"
 
     companion object {
         fun byCode(code: String?): SportLeague? = entries.firstOrNull { it.code == code }
@@ -116,27 +177,44 @@ data class SportMatchDetail(
     val lineups: List<SportLineup>,
     val stats: List<SportStat>,
     val venue: String?,
+    /** Spielstand je Halbzeit/Viertel/Drittel: Bezeichnung, Heim, Gast */
+    val periods: List<Triple<String, String, String>> = emptyList(),
+    /** Letzte direkte Duelle */
+    val h2h: List<SportMatch> = emptyList(),
+    /** Schiedsrichter (Rolle: Name) */
+    val officials: List<Pair<String, String>> = emptyList(),
+    val weather: String? = null,
+    val attendance: String? = null,
+    val city: String? = null,
+    /** Tabelle des Wettbewerbs (Gruppe des Spiels) */
+    val table: List<SportTableRow> = emptyList(),
+    /** Beste Spieler je Team (Team-ID, Kategorie, Spieler, Wert) */
+    val leaders: List<SportLeaderLine> = emptyList(),
+    /** Trainer (Team-ID → Name) */
+    val coaches: Map<String, String> = emptyMap(),
 )
+
+data class SportLeaderLine(val teamId: String, val category: String, val player: String, val value: String)
 
 /**
  * fIPTV: Sportdaten (Bundesliga, Champions League) über die öffentliche ESPN-Schnittstelle.
  * Kein Schlüssel nötig. Nur Lesen – Tabellen, Spiele, Aufstellungen, Ereignisse.
  */
 object SportRepository {
-    private const val SITE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
-    private const val V2 = "https://site.api.espn.com/apis/v2/sports/soccer"
+    private const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
+    private const val V2 = "https://site.api.espn.com/apis/v2/sports"
 
     // ---------- Abfragen ----------
 
     suspend fun teams(league: SportLeague): List<SportTeam> {
-        val j = get("$SITE/${league.code}/teams")
+        val j = get("$SITE/${league.path}/teams")
         val arr = j.optJSONArray("sports")?.optJSONObject(0)?.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("teams")
         return arr.objects().mapNotNull { it.optJSONObject("team")?.let { t -> team(t, league.code) } }
             .sortedBy { it.name }
     }
 
     suspend fun table(league: SportLeague): List<SportTableRow> {
-        val j = get("$V2/${league.code}/standings")
+        val j = get("$V2/${league.path}/standings")
         val groups = j.optJSONArray("children").objects().ifEmpty { listOf(j) }
         val rows = groups.flatMap { g ->
             g.optJSONObject("standings")?.optJSONArray("entries").objects().mapNotNull { e ->
@@ -147,11 +225,11 @@ object SportRepository {
                     team = t,
                     played = stats["gamesPlayed"].orEmpty(),
                     won = stats["wins"].orEmpty(),
-                    drawn = stats["ties"].orEmpty(),
+                    drawn = stats["ties"] ?: stats["otLosses"] ?: stats["OTLosses"] ?: "",
                     lost = stats["losses"].orEmpty(),
                     goals = "${stats["pointsFor"].orEmpty()}:${stats["pointsAgainst"].orEmpty()}",
                     diff = stats["pointDifferential"].orEmpty(),
-                    points = stats["points"].orEmpty(),
+                    points = stats["points"]?.takeIf { league.soccer || league.sport == "hockey" } ?: stats["winPercent"] ?: stats["points"].orEmpty(),
                 )
             }
         }
@@ -167,22 +245,23 @@ object SportRepository {
         val months = listOf(from, to).map { "%04d%02d".format(it.year, it.monthValue) }.distinct()
         val fromMs = from.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val toMs = to.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val list = months.map { m -> async { runCatching { parseEvents(get("$SITE/${league.code}/scoreboard?dates=$m&limit=300"), league) }.getOrDefault(emptyList()) } }
+        val list = months.map { m -> async { runCatching { parseEvents(get("$SITE/${league.path}/scoreboard?dates=$m&limit=300"), league) }.getOrDefault(emptyList()) } }
             .awaitAll().flatten().distinctBy { it.id }
             .filter { it.isLive || it.startMs in fromMs until toMs }
-        list.ifEmpty { parseEvents(get("$SITE/${league.code}/scoreboard"), league) }.sortedBy { it.startMs }
+        list.ifEmpty { parseEvents(get("$SITE/${league.path}/scoreboard"), league) }.sortedBy { it.startMs }
     }
 
     /** Aktueller Spieltag eines Wettbewerbs (für Live-Stände). */
     suspend fun currentScoreboard(league: SportLeague): List<SportMatch> =
-        parseEvents(get("$SITE/${league.code}/scoreboard"), league)
+        parseEvents(get("$SITE/${league.path}/scoreboard"), league)
 
     /** Wettbewerbe, in denen ein Team spielen kann (Liga, Pokal, Europapokal bzw. Länderspiele). */
     fun competitionsOf(team: SportTeam): List<SportLeague> {
         val own = SportLeague.byCode(team.league) ?: SportLeague.BUNDESLIGA
+        if (!own.soccer) return listOf(own)
         if (own.national) return SportLeague.entries.filter { it.national }
         val country = own.code.substringBefore('.')
-        val domestic = SportLeague.entries.filter { !it.national && it.code.startsWith("$country.") }
+        val domestic = SportLeague.entries.filter { it.soccer && !it.national && it.code.startsWith("$country.") }
         val europe = SportLeague.entries.filter { it.group == LeagueGroup.EUROPE }
         return (listOf(own) + domestic + europe + SportLeague.CLUB_FRIENDLIES).distinct()
     }
@@ -194,7 +273,7 @@ object SportRepository {
         leagues.flatMap { lg ->
             listOf("", "?fixture=true").map { q ->
                 async {
-                    runCatching { parseEvents(get("$SITE/${lg.code}/teams/$teamId/schedule$q"), lg) }.getOrDefault(emptyList())
+                    runCatching { parseEvents(get("$SITE/${lg.path}/teams/$teamId/schedule$q"), lg) }.getOrDefault(emptyList())
                 }
             }
         }.awaitAll().flatten().distinctBy { it.id }.sortedBy { it.startMs }
@@ -202,7 +281,7 @@ object SportRepository {
 
     /** Torjäger und Vorlagengeber einer Liga. */
     suspend fun leaders(league: SportLeague): List<StatCategory> {
-        val j = get("$SITE/${league.code}/statistics")
+        val j = get("$SITE/${league.path}/statistics")
         return j.optJSONArray("stats").objects().mapNotNull { cat ->
             val title = when (cat.optString("name")) {
                 "goalsLeaders" -> "Torjäger"
@@ -227,7 +306,7 @@ object SportRepository {
     }
 
     suspend fun matchDetail(league: SportLeague, eventId: String): SportMatchDetail {
-        val j = get("$SITE/${league.code}/summary?event=$eventId")
+        val j = get("$SITE/${league.path}/summary?event=$eventId")
         val comp = j.optJSONObject("header")?.optJSONArray("competitions")?.optJSONObject(0) ?: JSONObject()
         val match = parseCompetition(eventId, comp.optString("date"), comp, league)
             ?: error("Spiel nicht gefunden")
@@ -285,8 +364,126 @@ object SportRepository {
             val h = hs[key]; val a = aws[key]
             if (h.isNullOrBlank() && a.isNullOrBlank()) null else SportStat(label, h.orEmpty(), a.orEmpty())
         }
-        val venue = j.optJSONObject("gameInfo")?.optJSONObject("venue")?.optString("fullName")?.takeIf { it.isNotBlank() }
-        return SportMatchDetail(match, events, lineups, stats, venue)
+        val gameInfo = j.optJSONObject("gameInfo")
+        val venue = gameInfo?.optJSONObject("venue")?.optString("fullName")?.takeIf { it.isNotBlank() }
+        val city = gameInfo?.optJSONObject("venue")?.optJSONObject("address")?.let { a ->
+            listOf(a.optString("city"), a.optString("country").ifBlank { a.optString("state") }).filter { it.isNotBlank() }.joinToString(", ")
+        }?.takeIf { it.isNotBlank() }
+        val weather = gameInfo?.optJSONObject("weather")?.let { w ->
+            listOfNotNull(
+                w.optString("displayValue").takeIf { it.isNotBlank() }?.let(::germanWeather),
+                w.optInt("temperature", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }?.let { t ->
+                    // ESPN gibt Fahrenheit an
+                    "${((t - 32) * 5.0 / 9.0).toInt()} °C"
+                },
+            ).joinToString(", ").takeIf { it.isNotBlank() }
+        }
+        val attendance = gameInfo?.optInt("attendance", 0)?.takeIf { it > 0 }?.let { "%,d".format(Locale.GERMANY, it) + " Zuschauer" }
+        val officials = gameInfo?.optJSONArray("officials").objects().mapNotNull { o ->
+            val name = o.optString("displayName").ifBlank { o.optString("fullName") }.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val role = o.optJSONObject("position")?.optString("displayName").orEmpty()
+            germanRole(role) to name
+        }
+        // Spielstand je Abschnitt
+        val headerComps = comp.optJSONArray("competitors").objects()
+        fun lines(c: JSONObject?) = c?.optJSONArray("linescores").objects().map { it.optString("displayValue").ifBlank { it.optString("value") } }
+        val hc = headerComps.firstOrNull { it.optString("homeAway") == "home" }
+        val ac = headerComps.firstOrNull { it.optString("homeAway") == "away" }
+        val hl = lines(hc); val al = lines(ac)
+        val periodName = when (league.sport) { "basketball", "football" -> "Viertel"; "hockey" -> "Drittel"; "baseball" -> "Inning"; else -> "Halbzeit" }
+        val periods = if (hl.size >= 2 && hl.size == al.size) hl.indices.map { i ->
+            val label = when {
+                league.soccer && i == 0 -> "1. Halbzeit"
+                league.soccer && i == 1 -> "2. Halbzeit"
+                league.soccer && i == 2 -> "Verlängerung"
+                league.soccer -> "Elfmeter"
+                else -> "${i + 1}. $periodName"
+            }
+            Triple(label, hl[i], al[i])
+        } else emptyList()
+        // Direkte Duelle
+        val h2h = j.optJSONArray("headToHeadGames").objects().firstOrNull()?.optJSONArray("events").objects().mapNotNull { e ->
+            val opp = e.optJSONObject("opponent")
+            val homeTeamId = e.optString("homeTeamId")
+            val ownId = j.optJSONArray("headToHeadGames")?.optJSONObject(0)?.optJSONObject("team")?.optString("id").orEmpty()
+            val ownTeam = if (ownId == homeId) match.home.team else match.away.team
+            val oppTeam = opp?.let { team(it, league.code) } ?: (if (ownTeam == match.home.team) match.away.team else match.home.team)
+            val homeScore = e.optString("homeTeamScore").ifBlank { null }
+            val awayScore = e.optString("awayTeamScore").ifBlank { null }
+            val ownHome = homeTeamId.isBlank() || homeTeamId == ownId
+            val start = runCatching { Instant.parse(normalizeDate(e.optString("gameDate"))).toEpochMilli() }.getOrDefault(0L)
+            SportMatch(
+                id = e.optString("id"), league = league, startMs = start,
+                home = SportSide(if (ownHome) ownTeam else oppTeam, homeScore, false),
+                away = SportSide(if (ownHome) oppTeam else ownTeam, awayScore, false),
+                state = "post", detail = e.optString("leagueName"),
+            )
+        }.sortedByDescending { it.startMs }.take(6)
+        // Tabelle der Gruppe des Spiels
+        val table = j.optJSONObject("standings")?.optJSONArray("groups").objects().let { groups ->
+            val g = groups.firstOrNull { gr -> gr.optJSONObject("standings")?.optJSONArray("entries").objects().any { en -> en.optString("id") == homeId || en.optJSONObject("team")?.optString("id") == homeId } }
+                ?: groups.firstOrNull()
+            g?.optJSONObject("standings")?.optJSONArray("entries").objects().mapIndexedNotNull { i, en ->
+                val st = en.optJSONArray("stats").objects().associate { it.optString("name") to it.optString("displayValue") }
+                val tid = en.optString("id").ifBlank { en.optJSONObject("team")?.optString("id").orEmpty() }
+                val tname = en.optString("team").takeIf { en.opt("team") is String } ?: en.optJSONObject("team")?.optString("displayName").orEmpty()
+                val logo = en.optJSONArray("logo")?.optJSONObject(0)?.optString("href") ?: en.optJSONObject("team")?.optJSONArray("logos")?.optJSONObject(0)?.optString("href")
+                SportTableRow(
+                    rank = st["rank"]?.toIntOrNull() ?: (i + 1),
+                    team = SportTeam(tid, germanName(tname, tname), logo, league.code, tname),
+                    played = st["gamesPlayed"].orEmpty(), won = st["wins"].orEmpty(), drawn = st["ties"] ?: st["otLosses"].orEmpty(), lost = st["losses"].orEmpty(),
+                    goals = listOfNotNull(st["pointsFor"], st["pointsAgainst"]).joinToString(":"), diff = st["pointDifferential"].orEmpty(),
+                    points = st["points"] ?: st["winPercent"].orEmpty(),
+                )
+            }.orEmpty()
+        }
+        // Beste Spieler (Basketball, Eishockey, Football, Baseball)
+        val leaders = j.optJSONArray("leaders").objects().flatMap { t ->
+            val tid = t.optJSONObject("team")?.optString("id").orEmpty()
+            t.optJSONArray("leaders").objects().take(3).mapNotNull { cat ->
+                val top = cat.optJSONArray("leaders")?.optJSONObject(0) ?: return@mapNotNull null
+                SportLeaderLine(tid, germanStat(cat.optString("displayName")), top.optJSONObject("athlete")?.optString("displayName").orEmpty(), top.optString("displayValue"))
+            }
+        }
+        val coaches = j.optJSONArray("rosters").objects().mapNotNull { r ->
+            val tid = r.optJSONObject("team")?.optString("id") ?: return@mapNotNull null
+            val c = r.optJSONArray("coach")?.optJSONObject(0) ?: return@mapNotNull null
+            tid to listOf(c.optString("firstName"), c.optString("lastName")).filter { it.isNotBlank() }.joinToString(" ").ifBlank { c.optString("displayName") }
+        }.filter { it.second.isNotBlank() }.toMap()
+        return SportMatchDetail(match, events, lineups, stats, venue, periods, h2h, officials, weather, attendance, city, table, leaders, coaches)
+    }
+
+    private fun germanRole(r: String): String = when {
+        r.isBlank() -> "Schiedsrichter"
+        r.contains("Assistant", true) && r.contains("Video", true) -> "Video-Assistent"
+        r.contains("Video", true) || r.contains("VAR", false) -> "Video-Schiedsrichter"
+        r.contains("Fourth", true) -> "Vierter Offizieller"
+        r.contains("Assistant", true) || r.contains("Linesman", true) -> "Assistent"
+        r.contains("Referee", true) -> "Schiedsrichter"
+        else -> r
+    }
+
+    private fun germanStat(s: String): String = when {
+        s.contains("Points", true) -> "Punkte"
+        s.contains("Rebounds", true) -> "Rebounds"
+        s.contains("Assists", true) -> "Assists"
+        s.contains("Goals", true) -> "Tore"
+        s.contains("Passing", true) -> "Pässe"
+        s.contains("Rushing", true) -> "Laufspiel"
+        s.contains("Receiving", true) -> "Fänge"
+        s.contains("Batting", true) || s.contains("Hits", true) -> "Schlagen"
+        s.contains("Pitching", true) -> "Werfen"
+        s.contains("Save", true) -> "Paraden"
+        else -> s
+    }
+
+    private fun germanWeather(s: String): String {
+        val m = mapOf("Sunny" to "Sonnig", "Clear" to "Klar", "Partly Cloudy" to "Teils bewölkt", "Mostly Cloudy" to "Überwiegend bewölkt",
+            "Cloudy" to "Bewölkt", "Overcast" to "Bedeckt", "Rain" to "Regen", "Showers" to "Schauer", "Light Rain" to "Leichter Regen",
+            "Snow" to "Schnee", "Fog" to "Nebel", "Windy" to "Windig", "Thunderstorms" to "Gewitter", "Mostly Sunny" to "Überwiegend sonnig",
+            "Partly Sunny" to "Teils sonnig", "Indoor" to "Halle")
+        return m.entries.firstOrNull { s.equals(it.key, true) }?.value ?: m.entries.firstOrNull { s.contains(it.key, true) }?.value ?: s
+    }
     }
 
     // ---------- Auswertung ----------
@@ -330,7 +527,7 @@ object SportRepository {
         val name = germanName(t.optString("shortDisplayName").ifBlank { t.optString("displayName") }, t.optString("displayName"))
         val logo = t.optJSONArray("logos")?.optJSONObject(0)?.optString("href")?.takeIf { it.isNotBlank() }
             ?: t.optString("logo").takeIf { it.isNotBlank() }
-            ?: "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png"
+            ?: "https://a.espncdn.com/i/teamlogos/${SportLeague.byCode(league)?.sport?.takeIf { it != "soccer" }?.let { SportLeague.byCode(league)?.code } ?: "soccer"}/500/$id.png"
         return SportTeam(id, name, logo, league, t.optString("displayName"))
     }
 

@@ -17,6 +17,7 @@ enum class HubSport(val label: String, val card: Int, val terms: Regex, val team
     AMERICAN_FOOTBALL("American Football", R.drawable.sports_card_american_football, Regex(" (american football|nfl|ncaa football|super bowl|elf european league|gfl) "), true),
     F1("Formel 1", R.drawable.sports_card_motor_sports, Regex(" (formel 1|formula 1|formula one|f1) "), false),
     MOTORSPORT("Motorsport", R.drawable.sports_card_motor_sports, Regex(" (motorsport|motogp|moto gp|moto2|moto3|dtm|nascar|indycar|superbike|formel e|formula e|rallye|rally|wec|le mans|nurburgring|speedway|motocross|formel 2|formula 2) "), false),
+    AUSSIE_RULES("Australian Football", R.drawable.sports_card_afl, Regex(" (australian football|afl|aussie rules) "), true),
     TENNIS("Tennis", R.drawable.sports_card_tennis, Regex(" (tennis|atp|wta|davis cup|billie jean king|wimbledon|roland garros|french open|us open|australian open|laver cup|united cup) "), true),
     WINTER("Wintersport", R.drawable.sports_card_other, Regex(" (biathlon|ski alpin|alpine ski|ski alpine|skispringen|ski jumping|langlauf|cross country skiing|nordische kombination|nordic combined|rodeln|rennrodeln|luge|bobsport|bob weltcup|skeleton|eisschnelllauf|speed skating|snowboard|freestyle ski|eiskunstlauf|figure skating|vierschanzentournee|skiflug) "), false),
     DARTS("Darts", R.drawable.sports_card_darts, Regex(" (darts|pdc|premier league darts) "), true),
@@ -35,7 +36,7 @@ enum class HubSport(val label: String, val card: Int, val terms: Regex, val team
 
     companion object {
         /** Spezielle Begriffe vor allgemeinen: „Handball-Bundesliga“ ist Handball, nicht Fußball. */
-        private val priority = listOf(WRESTLING, AMERICAN_FOOTBALL, F1, MOTORSPORT, WINTER, ICE_HOCKEY, HANDBALL, BASKETBALL,
+        private val priority = listOf(WRESTLING, AUSSIE_RULES, AMERICAN_FOOTBALL, F1, MOTORSPORT, WINTER, ICE_HOCKEY, HANDBALL, BASKETBALL,
             VOLLEYBALL, TABLE_TENNIS, TENNIS, DARTS, FIGHT, CYCLING, ATHLETICS, GOLF, SNOOKER, RUGBY, BASEBALL, CRICKET, FOOTBALL)
 
         /** [text] in normalisierter Form (siehe [SportSourceFinder.norm]). */
