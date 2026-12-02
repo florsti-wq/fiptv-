@@ -15,10 +15,12 @@ import {
 import { F1View, TennisView, WrestlingView } from "./MoreSports";
 import { GoalAlertToggle } from "@/components/fiptv/GoalAlerts";
 import { SportHub } from "./SportHub";
+import { FightsView, GolfView, MatchCentre, SportSettingsView } from "./SportExtras";
+import { followsLeague, leagueEnabled, sportPrefs, sportVisible } from "@/lib/fiptvSportPrefs";
 import { collectSportGuideEvents, hubNorm, hubSport, type SportGuideEvent } from "@/lib/fiptvSportHub";
 import { FiptvIcon } from "@/components/fiptv/FiptvIcon";
 
-type Tab = "hub" | "mine" | "football" | "f1" | "tennis" | "wrestling";
+type Tab = "hub" | "mine" | "football" | "f1" | "tennis" | "golf" | "fights" | "wrestling" | "settings";
 type Page = { kind: "event"; event: SportGuideEvent } | { kind: "team"; team: SportTeam } | { kind: "match"; match: SportMatch } | { kind: "league"; league: League } | null;
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -126,7 +128,12 @@ function Status({ loading, error, reload }: { loading: boolean; error: string; r
 
 
 function Hub({ myTeams, onOpen, toggle, onEvent }: { myTeams: SportTeam[]; onOpen: (m: SportMatch) => void; toggle: (t: SportTeam) => void; onEvent: (e: SportGuideEvent) => void }) {
-  const { data, loading, error, reload } = useLoad(allMatches, []);
+  const { data, loading, error, reload } = useLoad(() => {
+    // fIPTV: nur eingeschaltete Ligen (Sport anpassen), dazu Ligen gefolgter Teams
+    const p = sportPrefs();
+    const own = new Set(myTeams.map((t) => t.league));
+    return allMatches((l) => (leagueEnabled(p, l) || own.has(l.id) || followsLeague(p, l.id)) && sportVisible(p, l.hub ?? "FOOTBALL"));
+  }, []);
   const { iptvSnapshot, playChannel } = useAppPick("iptvSnapshot", "playChannel");
   useEffect(() => {
     if (!data?.some((m) => m.state === "in")) return;
@@ -285,7 +292,7 @@ function FootballView({ onLeague }: { onLeague: (l: League) => void }) {
   return (
     <>
       {LEAGUE_GROUPS.map((g) => (
-        <section key={g.id} className="sp-section"><h2><FiptvIcon name={g.id === "top" ? "Trophy" : g.id === "europe" ? "Star" : "Football"} /> {g.label}</h2>
+        <section key={g.id} className="sp-section"><h2><FiptvIcon name={g.id === "top" || !g.soccer ? "Trophy" : g.id === "europe" ? "Star" : "Football"} /> {g.label}</h2>
           <div className="sp-teams">
             {LEAGUES.filter((l) => l.group === g.id).map((l) => (
               <button key={l.id} type="button" className="sp-team sp-league" onClick={() => onLeague(l.id)}>
@@ -423,6 +430,7 @@ function MatchPage({ match }: { match: SportMatch }) {
               </div>
             </section>
           )}
+          <MatchCentre d={detail.data} m={m} />
           {!detail.data.events.length && !detail.data.stats.length && <div className="sp-empty">Noch keine Spieldaten – vor dem Anpfiff gibt es meist nur die Ansetzung.</div>}
         </div>
       )}
@@ -523,10 +531,13 @@ export function SportScreen() {
           <div className="sp-tabs">
             <button type="button" className={tab === "hub" ? "active" : ""} onClick={() => setTab("hub")}>Sports-Hub</button>
             <button type="button" className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>Meine Teams</button>
-            <button type="button" className={tab === "football" ? "active" : ""} onClick={() => setTab("football")}><FiptvIcon name="Football" size={18} /> Fußball</button>
+            <button type="button" className={tab === "football" ? "active" : ""} onClick={() => setTab("football")}><FiptvIcon name="Football" size={18} /> Ligen</button>
             <button type="button" className={tab === "f1" ? "active" : ""} onClick={() => setTab("f1")}><FiptvIcon name="Formula1" size={18} /> Formel 1</button>
             <button type="button" className={tab === "tennis" ? "active" : ""} onClick={() => setTab("tennis")}><FiptvIcon name="Tennis" size={18} /> Tennis</button>
+            <button type="button" className={tab === "golf" ? "active" : ""} onClick={() => setTab("golf")}><FiptvIcon name="Trophy" size={18} /> Golf</button>
+            <button type="button" className={tab === "fights" ? "active" : ""} onClick={() => setTab("fights")}><FiptvIcon name="Wrestling" size={18} /> Kampfsport</button>
             <button type="button" className={tab === "wrestling" ? "active" : ""} onClick={() => setTab("wrestling")}><FiptvIcon name="Wrestling" size={18} /> Wrestling</button>
+            <button type="button" className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}><FiptvIcon name="Settings" size={18} /> Anpassen</button>
           </div>
         )}
         <button type="button" className="sp-btn" onClick={() => setKey((k) => k + 1)} title="Neu laden"><RefreshCw size={16} /></button>
@@ -541,6 +552,9 @@ export function SportScreen() {
           : tab === "football" ? <FootballView onLeague={(l) => push({ kind: "league", league: l })} />
           : tab === "f1" ? <F1View />
           : tab === "tennis" ? <TennisView />
+          : tab === "golf" ? <GolfView />
+          : tab === "fights" ? <FightsView />
+          : tab === "settings" ? <SportSettingsView />
           : <WrestlingView />}
       </div>
     </div>

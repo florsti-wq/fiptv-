@@ -5,7 +5,7 @@ import type { IptvChannel, IptvNowNext, IptvProgram } from "./types";
 export type HubSportKey =
   | "FOOTBALL" | "ICE_HOCKEY" | "HANDBALL" | "BASKETBALL" | "AMERICAN_FOOTBALL" | "F1" | "MOTORSPORT" | "TENNIS" | "WINTER"
   | "DARTS" | "FIGHT" | "WRESTLING" | "VOLLEYBALL" | "CYCLING" | "ATHLETICS" | "GOLF" | "SNOOKER" | "TABLE_TENNIS"
-  | "RUGBY" | "BASEBALL" | "CRICKET" | "OTHER";
+  | "RUGBY" | "BASEBALL" | "CRICKET" | "AUSSIE_RULES" | "OTHER";
 
 export interface HubSport { key: HubSportKey; label: string; image: string; terms: RegExp; teams: boolean }
 
@@ -20,6 +20,7 @@ export const HUB_SPORTS: HubSport[] = [
   s("AMERICAN_FOOTBALL", "American Football", "american_football", "american football|nfl|ncaa football|super bowl|elf european league|gfl", true),
   s("F1", "Formel 1", "motor_sports", "formel 1|formula 1|formula one|f1", false),
   s("MOTORSPORT", "Motorsport", "motor_sports", "motorsport|motogp|moto gp|moto2|moto3|dtm|nascar|indycar|superbike|formel e|formula e|rallye|rally|wec|le mans|nurburgring|speedway|motocross|formel 2|formula 2", false),
+  s("AUSSIE_RULES", "Australian Football", "afl", "australian football|afl|aussie rules", true),
   s("TENNIS", "Tennis", "tennis", "tennis|atp|wta|davis cup|billie jean king|wimbledon|roland garros|french open|us open|australian open|laver cup|united cup", true),
   s("WINTER", "Wintersport", "other", "biathlon|ski alpin|alpine ski|ski alpine|skispringen|ski jumping|langlauf|cross country skiing|nordische kombination|nordic combined|rodeln|rennrodeln|luge|bobsport|bob weltcup|skeleton|eisschnelllauf|speed skating|snowboard|freestyle ski|eiskunstlauf|figure skating|vierschanzentournee|skiflug", false),
   s("DARTS", "Darts", "darts", "darts|pdc|premier league darts", true),
@@ -38,7 +39,7 @@ export const HUB_SPORTS: HubSport[] = [
 ];
 export const hubSport = (key: HubSportKey) => HUB_SPORTS.find((x) => x.key === key) ?? HUB_SPORTS[HUB_SPORTS.length - 1];
 
-const PRIORITY: HubSportKey[] = ["WRESTLING", "AMERICAN_FOOTBALL", "F1", "MOTORSPORT", "WINTER", "ICE_HOCKEY", "HANDBALL", "BASKETBALL",
+const PRIORITY: HubSportKey[] = ["WRESTLING", "AUSSIE_RULES", "AMERICAN_FOOTBALL", "F1", "MOTORSPORT", "WINTER", "ICE_HOCKEY", "HANDBALL", "BASKETBALL",
   "VOLLEYBALL", "TABLE_TENNIS", "TENNIS", "DARTS", "FIGHT", "CYCLING", "ATHLETICS", "GOLF", "SNOOKER", "RUGBY", "BASEBALL", "CRICKET", "FOOTBALL"];
 
 /** klein, ohne Umlaute/Akzente, nur a-z0-9, Leerzeichen an den Rändern */

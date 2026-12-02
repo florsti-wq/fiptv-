@@ -1,11 +1,12 @@
-// fIPTV: Sportdaten über öffentliche Schnittstellen – ESPN (Fußball, Formel 1, Tennis)
+// fIPTV: Sportdaten über öffentliche Schnittstellen – ESPN (Fußball, US-Sport, Formel 1, Tennis, Golf, UFC)
 // und TheSportsDB (WWE/AEW, freier Test-Schlüssel). Nur fest erlaubte Pfade.
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const SOCCER = /^\/apis\/(site\/v2|v2)\/sports\/soccer\/(ger\.1|ger\.2|ger\.dfb_pokal|eng\.1|esp\.1|ita\.1|fra\.1|uefa\.champions|uefa\.europa|uefa\.europa\.conf|uefa\.nations|uefa\.euro|uefa\.euroq|fifa\.world|fifa\.worldq\.uefa|fifa\.friendly|club\.friendly)\/(teams|scoreboard|standings|summary|statistics|teams\/\d+\/schedule)$/;
-const OTHER = /^\/apis\/(site\/v2|v2)\/sports\/(racing\/f1\/(scoreboard|standings)|tennis\/(atp|wta)\/(scoreboard|rankings))$/;
+// fIPTV: alle Ligen der eingebauten Sportarten (Kürzel nur aus Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich)
+const SOCCER = /^\/apis\/(site\/v2|v2)\/sports\/(soccer|basketball|hockey|football|baseball|australian-football)\/[a-z0-9._-]{2,40}\/(teams|scoreboard|standings|summary|statistics|teams\/\d+\/schedule)$/;
+const OTHER = /^\/apis\/(site\/v2|v2)\/sports\/(racing\/f1\/(scoreboard|standings)|tennis\/(atp|wta)\/(scoreboard|rankings)|golf\/(pga|lpga|eur)\/scoreboard|mma\/ufc\/scoreboard)$/;
 const TSDB = /^\/tsdb\/(eventsnextleague|eventspastleague)\.php$/;
 
 export async function GET(request: NextRequest) {

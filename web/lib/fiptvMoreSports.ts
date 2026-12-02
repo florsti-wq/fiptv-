@@ -172,3 +172,68 @@ export const TV_PATTERNS = {
   wrestling: /\b(wwe|aew|wrestling|smackdown|raw|nxt|dynamite|collision|rampage|royal rumble|wrestlemania|summerslam|survivor series)\b/i
 };
 export const SPORT_CHANNELS = /(sport|sky|dazn|eurosport|servus|sport1|magenta|prime|ard|zdf|das erste|rtl|sat ?1|prosieben|maxx|tele ?5|dmax|nitro|netflix|bein|espn|arena|canal|tnt|orf|srf|f1|tennis|wrestling|wwe)/i;
+
+// ---------- Golf (fIPTV, wie mtivi: Rangliste) ----------
+export type GolfPlayer = { pos: string; name: string; flag?: string; toPar: string; today: string; thru: string; rounds: string[] };
+export type GolfTournament = { id: string; name: string; start: number; end: number; state: string; detail: string; venue: string; players: GolfPlayer[] };
+
+export async function golf(tour: "pga" | "lpga" | "eur"): Promise<GolfTournament[]> {
+  const j = await espn(`${S}/golf/${tour}/scoreboard`);
+  const t = (s: unknown) => { const v = Date.parse(String(s ?? "")); return Number.isFinite(v) ? v : 0; };
+  const current: GolfTournament[] = ((j.events ?? []) as Json[]).map((e) => {
+    const comp = e.competitions?.[0] ?? {};
+    const st = (comp.status ?? e.status ?? {}).type ?? {};
+    const players = ((comp.competitors ?? []) as Json[]).map((c, i) => {
+      const score = typeof c.score === "object" && c.score ? String(c.score.displayValue ?? "") : String(c.score ?? "");
+      const lines = ((c.linescores ?? []) as Json[]);
+      return {
+        pos: String(c.status?.position?.displayName ?? c.order ?? i + 1), name: String(c.athlete?.displayName ?? ""), flag: c.athlete?.flag?.href,
+        toPar: score || "E", today: String(lines[lines.length - 1]?.displayValue ?? ""), thru: String(c.status?.displayValue ?? c.status?.thru ?? ""),
+        rounds: lines.map((l) => Number(l.value)).filter((v) => v > 0).map(String)
+      };
+    });
+    return { id: String(e.id), name: String(e.name ?? ""), start: t(e.date), end: t(e.endDate), state: String(st.state ?? ""), detail: String(st.detail ?? ""),
+      venue: String(comp.venue?.fullName ?? e.venues?.[0]?.fullName ?? ""), players };
+  });
+  const now = Date.now();
+  const calendar: GolfTournament[] = ((j.leagues?.[0]?.calendar ?? []) as Json[]).map((c) => {
+    const start = t(c.startDate), end = t(c.endDate);
+    return { id: String(c.id ?? c.label), name: String(c.label ?? ""), start, end, state: end && end < now ? "post" : start <= now ? "in" : "pre", detail: "", venue: "", players: [] };
+  }).filter((c) => c.start && !current.some((x) => x.name === c.name)).sort((a, b) => a.start - b.start);
+  return [...current, ...calendar];
+}
+
+// ---------- Kampfsport: UFC-Kampfabende ----------
+export type Fighter = { name: string; flag?: string; record: string; winner: boolean };
+export type FightBout = { id: string; weight: string; segment: string; f1: Fighter; f2: Fighter; state: string; detail: string; start: number };
+export type FightNight = { id: string; name: string; start: number; venue: string; bouts: FightBout[]; state: string };
+
+const WEIGHTS: Array<[string, string]> = [["Light Heavyweight", "Halbschwergewicht"], ["Heavyweight", "Schwergewicht"], ["Middleweight", "Mittelgewicht"],
+  ["Welterweight", "Weltergewicht"], ["Lightweight", "Leichtgewicht"], ["Featherweight", "Federgewicht"], ["Bantamweight", "Bantamgewicht"],
+  ["Flyweight", "Fliegengewicht"], ["Strawweight", "Strohgewicht"]];
+const germanWeight = (w: string) => {
+  const hit = WEIGHTS.find(([en]) => w.toLowerCase().includes(en.toLowerCase()));
+  return hit ? hit[1] + (/women/i.test(w) ? " (Frauen)" : "") : w;
+};
+
+export async function ufcNights(): Promise<FightNight[]> {
+  const d = new Date(), prev = new Date(Date.now() - 10 * 86_400_000), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  const ym = (x: Date) => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}`;
+  const months = [...new Set([prev, d, next].map(ym))];
+  const lists = await Promise.allSettled(months.map((m) => espn(`${S}/mma/ufc/scoreboard`, { dates: m })));
+  const seen = new Set<string>();
+  const events = lists.flatMap((r) => (r.status === "fulfilled" ? (r.value.events ?? []) as Json[] : [])).filter((e) => !seen.has(String(e.id)) && seen.add(String(e.id)));
+  const fighter = (o: Json): Fighter => ({ name: String(o.athlete?.displayName ?? "offen"), flag: o.athlete?.flag?.href, record: String(o.records?.[0]?.summary ?? ""), winner: Boolean(o.winner) });
+  return events.map((e) => {
+    const bouts = ((e.competitions ?? []) as Json[]).filter((c) => (c.competitors ?? []).length >= 2).map((c) => {
+      const seg = String(c.cardSegment?.description ?? "");
+      return { id: String(c.id), weight: germanWeight(String(c.type?.abbreviation ?? c.type?.text ?? "")),
+        segment: /main/i.test(seg) ? "Hauptkarte" : /early/i.test(seg) ? "Early Prelims" : /prelim/i.test(seg) ? "Vorkämpfe" : seg,
+        f1: fighter(c.competitors[0]), f2: fighter(c.competitors[1]), state: String(c.status?.type?.state ?? ""), detail: String(c.status?.type?.shortDetail ?? ""),
+        start: Date.parse(String(c.date ?? e.date)) || 0 };
+    }).reverse();
+    const state = bouts.some((b) => b.state === "in") ? "in" : bouts.length && bouts.every((b) => b.state === "post") ? "post" : "pre";
+    return { id: String(e.id), name: String(e.name ?? ""), start: Date.parse(String(e.date)) || 0, venue: String(e.competitions?.[0]?.venue?.fullName ?? ""), bouts, state };
+  }).filter((n) => n.start > Date.now() - 10 * 86_400_000)
+    .sort((a, b) => Number(b.state === "in") - Number(a.state === "in") || (a.state === "post" ? 1 : 0) - (b.state === "post" ? 1 : 0) || a.start - b.start);
+}

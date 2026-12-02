@@ -3,10 +3,11 @@
 // Sprung-Chips, großes Spiel oben, Reihen mit Teamfarben-Karten. fIPTV-Besonderheiten bleiben:
 // ESPN-Ergebnisse, Meine Teams, Quellen-Suche (Sender + Stremio), Spieldetails und alle Sport-Sendungen
 // aus dem eigenen TV-Programm.
-import { CalendarDays, Info, LayoutGrid, Play, Star, Tv } from "lucide-react";
+import { CalendarDays, Info, LayoutGrid, Pin, Play, Star, Tv } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameSources } from "@/lib/fiptvSportSources";
-import { leagueLabel, type SportMatch, type SportTeam } from "@/lib/fiptvSport";
+import { hubOf, leagueLabel, type SportMatch, type SportTeam } from "@/lib/fiptvSport";
+import { followsLeague, sportVisible, togglePin, useSportPrefs } from "@/lib/fiptvSportPrefs";
 import {
   HUB_SPORTS, hubChannelBadge, hubFallbackColor, hubNorm, hubSport, hubTeamCode, logoColor, readableOn,
   type HubSportKey, type SportGuideEvent
@@ -39,7 +40,7 @@ const countdown = (start: number, now: number) => {
 
 function entryOfGame(g: SportMatch): Entry {
   const start = Date.parse(g.date);
-  return { id: "g" + g.id, game: g, sport: "FOOTBALL", start, end: start + 115 * 60_000, title: `${g.home.name} – ${g.away.name}`,
+  return { id: "g" + g.id, game: g, sport: hubOf(g.league) as HubSportKey, start, end: start + 115 * 60_000, title: `${g.home.name} – ${g.away.name}`,
     competition: leagueLabel(g.league), home: g.home.name, away: g.away.name, homeLogo: g.home.logo, awayLogo: g.away.logo, rowKey: leagueLabel(g.league) };
 }
 function entryOfEvent(e: SportGuideEvent): Entry {
@@ -62,14 +63,16 @@ export function SportHub({ games, events, eventsLoading, loading, sources, myTea
   const [filter, setFilter] = useState<string>("all");
   const [focusId, setFocusId] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLElement | null>>({});
+  const prefs = useSportPrefs();
 
   const mineIds = useMemo(() => new Set(myTeams.map((t) => t.id)), [myTeams]);
   const mineWords = useMemo(() => myTeams.flatMap((t) => hubNorm(t.name).trim().split(" ").filter((w) => w.length >= 4)), [myTeams]);
-  const isMine = (e: Entry) => e.game ? mineIds.has(e.game.home.id) || mineIds.has(e.game.away.id)
+  const isMine = (e: Entry) => e.game ? mineIds.has(e.game.home.id) || mineIds.has(e.game.away.id) || followsLeague(prefs, e.game.league) || !!prefs.pins[e.game.id]
     : mineWords.some((w) => hubNorm(e.title).includes(` ${w} `));
 
-  const all = useMemo(() => [...games.map(entryOfGame), ...events.filter((e) => e.programme.endUtcMillis > now || dayOff(e.programme.startUtcMillis) < 0).map(entryOfEvent)],
-    [games, events, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => [...games.map(entryOfGame), ...events.filter((e) => e.programme.endUtcMillis > now || dayOff(e.programme.startUtcMillis) < 0).map(entryOfEvent)]
+    .filter((e) => sportVisible(prefs, e.sport)),
+    [games, events, Math.floor(now / 60_000), prefs.hiddenSports.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const ofDay = all.filter((e) => {
     const off = dayOff(e.start), live = isLive(e, now);
     const ok = day === "y" ? off === -1 && !live : day === "t" ? off === 0 || live : day === "m" ? off === 1 && !live : off >= 2 && !live;
@@ -95,7 +98,7 @@ export function SportHub({ games, events, eventsLoading, loading, sources, myTea
   for (const e of ofDay) sportCounts.set(e.sport, [...(sportCounts.get(e.sport) ?? []), e]);
   const filters = [
     { key: "all", label: "Alle", list: ofDay, icon: <LayoutGrid size={18} /> },
-    { key: "mine", label: "Meine Teams", list: ofDay.filter(isMine), icon: <Star size={18} /> },
+    { key: "mine", label: "Meine", list: ofDay.filter(isMine), icon: <Star size={18} /> },
     ...[...sportCounts.entries()].sort((a, b) => Number(b[0] === "FOOTBALL") - Number(a[0] === "FOOTBALL") || b[1].length - a[1].length)
       .map(([k, list]) => ({ key: k as string, label: hubSport(k).label, list, icon: <img className="hub-thumb" src={hubSport(k).image} alt="" /> })),
   ];
@@ -164,6 +167,7 @@ export function SportHub({ games, events, eventsLoading, loading, sources, myTea
                   <>
                     {hero.game.state !== "post" && <button type="button" className="hub-btn hub-primary" onClick={() => onOpenGame(hero.game!)}><Play size={16} /> Ansehen{sources[hero.game.id] ? ` · ${sources[hero.game.id].tv.length + sources[hero.game.id].addons.length}` : ""}</button>}
                     <button type="button" className={`hub-btn ${hero.game.state === "post" ? "hub-primary" : ""}`} onClick={() => onOpenGame(hero.game!)}><Info size={16} /> Spieldetails</button>
+                    {hero.game.state !== "post" && <button type="button" className={`hub-btn ${prefs.pins[hero.game.id] ? "active" : ""}`} onClick={() => togglePin(hero.game!)}><Pin size={16} /> {prefs.pins[hero.game.id] ? "Angeheftet" : "Anheften"}</button>}
                     {[hero.game.home, hero.game.away].map((side) => {
                       const on = mineIds.has(side.id);
                       return <button key={side.id} type="button" className={`hub-btn ${on ? "active" : ""}`}

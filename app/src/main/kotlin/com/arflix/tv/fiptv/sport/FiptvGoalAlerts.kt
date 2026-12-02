@@ -201,7 +201,7 @@ class FiptvGoalWatcherViewModel @Inject constructor(
     fun refreshNow() { viewModelScope.launch { runCatching { tick() } } }
 }
 
-/** Angeheftete Spielstände oben links – überall in der App, auch im Player. */
+/** Angeheftete Spielstände unten links – überall in der App, auch im Player. */
 @Composable
 fun FiptvPinnedScores(viewModel: FiptvGoalWatcherViewModel = hiltViewModel()) {
     val pinned by viewModel.pinned.collectAsStateWithLifecycle()
@@ -210,8 +210,8 @@ fun FiptvPinnedScores(viewModel: FiptvGoalWatcherViewModel = hiltViewModel()) {
     val list = pinned.filter { it.id in prefs.pins }
     if (list.isEmpty()) return
     Popup(
-        alignment = Alignment.TopStart,
-        offset = IntOffset(40, 24),
+        alignment = Alignment.BottomStart,
+        offset = IntOffset(40, -32),
         properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

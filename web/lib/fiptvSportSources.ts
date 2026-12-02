@@ -7,6 +7,7 @@ import { loadIptvGuideForChannels } from "@/lib/iptv";
 import { loadSportsAddonEvents, sportsEventCatalogs, type SportsAddonEvent } from "@/lib/sportsAddons";
 import type { InstalledAddon, IptvChannel, IptvNowNext, IptvPlaylistEntry, IptvProgram } from "@/lib/types";
 import type { SportMatch } from "@/lib/fiptvSport";
+import { channelLanguage, sportPrefs } from "@/lib/fiptvSportPrefs";
 
 export type TvSource = { channel: IptvChannel; program?: IptvProgram; score: number; uhd: boolean };
 export type GameSources = { tv: TvSource[]; addons: SportsAddonEvent[] };
@@ -113,11 +114,15 @@ export async function findGameSources(args: {
   }
 
   const result: Record<string, GameSources> = {};
+  const prefs = sportPrefs();
   for (const k of keys) {
     const tv = [...(found.get(k.g.id) ?? new Map()).entries()].flatMap(([cid, v]) => {
       const channel = byId.get(cid);
       return channel ? [{ channel, program: v.program, score: v.score, uhd: UHD.test(norm(channel.name)) }] : [];
-    }).sort((a, b) => b.score - a.score || Number(b.uhd) - Number(a.uhd)
+    }).sort((a, b) => b.score - a.score
+      // fIPTV (wie mtivi): Sprache und Bildqualität nach „Sport anpassen“
+      || Number(!!prefs.language && channelLanguage(`${b.channel.name} ${b.channel.group}`) === prefs.language) - Number(!!prefs.language && channelLanguage(`${a.channel.name} ${a.channel.group}`) === prefs.language)
+      || (prefs.qualityFirst ? Number(b.uhd) - Number(a.uhd) || Number(/fhd|1080/i.test(b.channel.name)) - Number(/fhd|1080/i.test(a.channel.name)) : 0)
       || Number(isLive(b.program, now)) - Number(isLive(a.program, now)) || a.channel.name.localeCompare(b.channel.name));
     const seen = new Set<string>();
     const addonHits = events.filter((e) => {

@@ -6,3 +6,12 @@
 .goal-score img{width:26px;height:26px;object-fit:contain}
 .goal-alert small{display:block;opacity:.75;margin-top:4px}
 @keyframes goal-in{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
+
+/* fIPTV: angeheftete Spielstände (wie mtivi) – oben links, auch im Player */
+.pinned-scores{position:fixed;left:18px;bottom:18px;z-index:9998;display:flex;gap:8px;pointer-events:none}
+.pinned-scores span{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 10px;border-radius:10px;background:rgba(16,22,32,.9);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.pinned-scores span.live{border-color:#ff3b30}
+.pinned-scores img{width:20px;height:20px;object-fit:contain}
+.pinned-scores small{font-size:11px;color:rgba(255,255,255,.7)}
+.pinned-scores span.live small{color:#ff6b60;font-weight:600}
+.pinned-scores button{border:0;background:transparent;color:rgba(255,255,255,.6);font-size:15px;cursor:pointer;padding:0 2px}

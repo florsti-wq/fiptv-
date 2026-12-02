@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppPick } from "@/lib/store";
 import { kidsLevelOf } from "@/lib/kids";
 import { FiptvIcon } from "./FiptvIcon";
-import { currentScoreboard, decodeTeams, matchDetail, teamMatches, type SportMatch } from "@/lib/fiptvSport";
+import { currentScoreboard, decodeTeams, leagueLabel, matchDetail, sportOf, teamMatches, type SportMatch } from "@/lib/fiptvSport";
+import { sportPrefs, unpin, useSportPrefs } from "@/lib/fiptvSportPrefs";
 
 const KEY = "fiptv.goalAlerts";
 export const goalAlertsEnabled = () => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
@@ -34,6 +35,9 @@ export function GoalAlerts() {
   const kids = Boolean(kidsLevelOf(activeProfile));
   const [alert, setAlert] = useState<Alert | null>(null);
   const queue = useRef<Alert[]>([]);
+  const prefs = useSportPrefs();
+  const pinKey = Object.keys(prefs.pins).sort().join(",");
+  const [pinned, setPinned] = useState<SportMatch[]>([]);
 
   useEffect(() => {
     if (kids) return;
@@ -44,10 +48,14 @@ export function GoalAlerts() {
     let scheduleKey = "";
     const known = new Map<string, { h: number; a: number; state: string }>();
 
+    const reminded = new Set<string>();
+    let pinnedNow: SportMatch[] = [];
     const tick = async (): Promise<number> => {
-      if (!goalAlertsEnabled()) return 5 * 60_000;
-      const followed = decodeTeams(teamsJson);
-      if (!followed.length) return 10 * 60_000;
+      const alertsOn = goalAlertsEnabled();
+      const p = sportPrefs();
+      const followed = alertsOn ? decodeTeams(teamsJson) : [];
+      const pins = p.pins;
+      if (!followed.length && !Object.keys(pins).length) { setPinned([]); return 5 * 60_000; }
       const ids = new Set(followed.map((t) => t.id));
       const now = Date.now();
       const key = [...ids].sort().join(",");
@@ -59,21 +67,37 @@ export function GoalAlerts() {
           .filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
         scheduleAt = now; scheduleKey = key;
       }
-      const active = schedule.filter((m) => { const t = Date.parse(m.date); return m.state === "in" || (m.state !== "post" && now > t - 10 * 60_000 && now < t + 150 * 60_000); });
-      if (!active.length) {
-        const next = schedule.filter((m) => m.state === "pre" && Date.parse(m.date) > now).map((m) => Date.parse(m.date)).sort((a, b) => a - b)[0];
-        return next ? Math.min(15 * 60_000, Math.max(60_000, next - now - 10 * 60_000)) : 15 * 60_000;
+      // Erinnerung vor Anpfiff (gefolgte Teams, angeheftete Spiele)
+      if (p.kickoffLead > 0) {
+        for (const m of [...schedule, ...pinnedNow]) {
+          const t = Date.parse(m.date);
+          if (m.state === "pre" && t - now >= 0 && t - now <= p.kickoffLead * 60_000 && !reminded.has(m.id)) {
+            reminded.add(m.id);
+            queue.current.push({ key: `${m.id}:soon`, title: `Gleich geht's los – in ${Math.max(1, Math.round((t - now) / 60_000))} Min.`, match: m,
+              line: `${leagueLabel(m.league)} · ${new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`, mine: ids.has(m.home.id) || ids.has(m.away.id) });
+          }
+        }
       }
-      for (const league of [...new Set(active.map((m) => m.league))]) {
+      const active = schedule.filter((m) => { const t = Date.parse(m.date); return m.state === "in" || (m.state !== "post" && now > t - 10 * 60_000 && now < t + 150 * 60_000); });
+      const leagues = [...new Set([...active.map((m) => m.league), ...Object.values(pins)])];
+      if (!leagues.length) {
+        const next = schedule.filter((m) => m.state === "pre" && Date.parse(m.date) > now).map((m) => Date.parse(m.date)).sort((a, b) => a - b)[0];
+        return next ? Math.min(15 * 60_000, Math.max(60_000, next - now - Math.max(10, p.kickoffLead) * 60_000)) : 15 * 60_000;
+      }
+      const seenPins: SportMatch[] = [];
+      for (const league of leagues) {
         const games = await currentScoreboard(league).catch(() => [] as SportMatch[]);
+        const goalSport = sportOf(league) === "soccer" || sportOf(league) === "hockey";
         for (const g of games) {
-          if (!ids.has(g.home.id) && !ids.has(g.away.id)) continue;
+          const isPinned = Boolean(pins[g.id]);
+          if (isPinned) seenPins.push(g);
+          if (!ids.has(g.home.id) && !ids.has(g.away.id) && !isPinned) continue;
           const h = Number(g.home.score) || 0, a = Number(g.away.score) || 0;
           const before = known.get(g.id);
           known.set(g.id, { h, a, state: g.state });
           schedule = schedule.map((m) => (m.id === g.id ? g : m));
-          if (!before) continue;
-          if (h > before.h || a > before.a) {
+          if (!before || !alertsOn) continue;
+          if (goalSport && (h > before.h || a > before.a)) {
             const side = h > before.h ? g.home : g.away;
             let line = g.clock;
             try {
@@ -82,14 +106,19 @@ export function GoalAlerts() {
               if (goal) line = `${goal.player || goal.text} (${goal.minute})`;
             } catch { /* ohne Torschütze */ }
             queue.current.push({ key: `${g.id}:${h}:${a}`, title: `TOR für ${side.name}!`, match: g, line, mine: ids.has(side.id) });
-          } else if (h < before.h || a < before.a) {
+          } else if (goalSport && (h < before.h || a < before.a)) {
             queue.current.push({ key: `${g.id}:var:${h}:${a}`, title: "Tor zurückgenommen (VAR)", match: g, line: g.clock, mine: false });
           }
-          if (before.state !== "post" && g.state === "post") queue.current.push({ key: `${g.id}:end`, title: "Abpfiff", match: g, line: "", mine: false });
-          else if (before.state === "pre" && g.state === "in") queue.current.push({ key: `${g.id}:start`, title: "Anpfiff", match: g, line: "", mine: false });
+          const soccer = sportOf(league) === "soccer";
+          if (before.state !== "post" && g.state === "post") queue.current.push({ key: `${g.id}:end`, title: soccer ? "Abpfiff" : "Spielende", match: g, line: "", mine: false });
+          else if (before.state === "pre" && g.state === "in") queue.current.push({ key: `${g.id}:start`, title: soccer ? "Anpfiff" : "Spielbeginn", match: g, line: "", mine: false });
         }
       }
-      return 40_000;
+      const missing = new Set(Object.keys(pins).filter((id) => !seenPins.some((g) => g.id === id)));
+      pinnedNow = [...seenPins, ...pinnedNow.filter((m) => missing.has(m.id))];
+      pinnedNow.filter((m) => m.state === "post" && now - Date.parse(m.date) > 5 * 3600_000).forEach((m) => unpin(m.id));
+      setPinned(pinnedNow);
+      return pinnedNow.some((m) => m.state === "in") || active.length ? 40_000 : 3 * 60_000;
     };
 
     const loop = async () => {
@@ -97,9 +126,9 @@ export function GoalAlerts() {
       const wait = await tick().catch(() => 120_000);
       if (!stopped) timer = window.setTimeout(loop, wait);
     };
-    timer = window.setTimeout(loop, 15_000);
+    timer = window.setTimeout(loop, pinKey ? 500 : 15_000);
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [teamsJson, kids]);
+  }, [teamsJson, kids, pinKey]);
 
   // Warteschlange nacheinander anzeigen (je 9 Sekunden)
   useEffect(() => {
@@ -114,10 +143,22 @@ export function GoalAlerts() {
     return () => window.clearTimeout(t);
   }, [alert]);
 
-  if (!alert) return null;
+  const pins = pinned.filter((m) => prefs.pins[m.id]);
+  const bar = pins.length > 0 && !kids ? (
+    <div className="pinned-scores">
+      {pins.map((m) => (
+        <span key={m.id} className={m.state === "in" ? "live" : ""} title="Angeheftetes Spiel">
+          {m.home.logo && <img src={m.home.logo} alt="" />}<b>{m.home.score || "-"} : {m.away.score || "-"}</b>{m.away.logo && <img src={m.away.logo} alt="" />}
+          <small>{m.state === "in" ? (m.clock || "LIVE") : m.state === "post" ? "Ende" : new Date(m.date).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</small>
+          <button type="button" aria-label="Lösen" onClick={() => unpin(m.id)}>×</button>
+        </span>
+      ))}
+    </div>
+  ) : null;
+  if (!alert) return bar;
   const m = alert.match;
   return (
-    <div className={`goal-alert ${alert.mine ? "mine" : ""}`} role="status" onClick={() => setAlert(null)}>
+    <>{bar}<div className={`goal-alert ${alert.mine ? "mine" : ""}`} role="status" onClick={() => setAlert(null)}>
       <b className="goal-title"><FiptvIcon name={alert.title.startsWith("TOR") ? "Goal" : "Football"} size={20} /> {alert.title}</b>
       <div className="goal-score">
         {m.home.logo && <img src={m.home.logo} alt="" />}
@@ -125,6 +166,6 @@ export function GoalAlerts() {
         {m.away.logo && <img src={m.away.logo} alt="" />}
       </div>
       {alert.line && <small>{alert.line}</small>}
-    </div>
+    </div></>
   );
 }
