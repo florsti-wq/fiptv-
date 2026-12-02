@@ -198,6 +198,13 @@ internal fun FiptvMobileAppearanceRows() {
             onClick = { FiptvChannelCleanup.toggle() },
         )
         MobileSettingsRow(
+            icon = Icons.Default.Info,
+            title = "Beenden-Protokoll",
+            subtitle = "Warum fIPTV zuletzt beendet wurde (Absturz, Speicher, System, Update)",
+            value = com.arflix.tv.fiptv.FiptvExitLog.label(),
+            onClick = { com.arflix.tv.fiptv.FiptvExitLog.show() },
+        )
+        MobileSettingsRow(
             icon = Icons.Default.BugReport,
             title = "Letzter Absturzbericht",
             subtitle = "Angaben zum letzten Absturz, falls du einen Fehler melden möchtest",
