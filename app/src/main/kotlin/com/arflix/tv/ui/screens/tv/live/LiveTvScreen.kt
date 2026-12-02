@@ -627,7 +627,7 @@ fun LiveTvScreen(
         }
     }
     var selectedCategoryId by rememberSaveable {
-        mutableStateOf(state.tvSession.lastGroupName.takeIf { it.isNotBlank() } ?: "all")
+        mutableStateOf(com.arflix.tv.fiptv.FiptvStartLive.startCategory() ?: state.tvSession.lastGroupName.takeIf { it.isNotBlank() } ?: "all")
     }
     var currentMode by rememberSaveable {
         mutableStateOf(
@@ -1997,7 +1997,7 @@ fun LiveTvScreen(
     }
 
     var categoryDrawerOpen by rememberSaveable { mutableStateOf(true) }
-    var sportsSelected by rememberSaveable(currentProfile?.id) { mutableStateOf(false) }
+    var sportsSelected by rememberSaveable(currentProfile?.id) { mutableStateOf(com.arflix.tv.fiptv.FiptvStartLive.startInSports && initialChannelId == null && initialStreamUrl == null) }
     LaunchedEffect(sportsAddonInstallations, state.isConfigured) {
         if (!state.isConfigured && sportsAddonInstallations.isNotEmpty()) {
             sportsSelected = true
@@ -2353,6 +2353,8 @@ fun LiveTvScreen(
     // Audio choices made on a channel this session, by channel id (a language or track key).
     val liveAudioChoices = remember { mutableStateMapOf<String, String>() }
     var audioPickerOpen by remember { mutableStateOf(false) }
+    // fIPTV (wie mtivi): Spielinfos im Player – Titel und Beginn der laufenden Sendung
+    var fiptvMatchPanel by remember { mutableStateOf<Pair<String, Long>?>(null) }
     var sourcesLoading by remember { mutableStateOf(false) }
     var sourcesFailed by remember { mutableStateOf(false) }
     var sourcesVariants by remember { mutableStateOf<List<EnrichedChannel>>(emptyList()) }
@@ -2510,7 +2512,7 @@ fun LiveTvScreen(
     // focus: the HUD timing out behind it must not hand the arrows back to channel zapping.
     LaunchedEffect(isHudVisible) {
         if (!isHudVisible && isFullScreen && !fullscreenGuideOpen && !quickZapOpen &&
-            !subtitlePickerOpen && !audioPickerOpen
+            !subtitlePickerOpen && !audioPickerOpen && fiptvMatchPanel == null
         ) {
             runCatching { fsFocus.requestFocus() }
         }
@@ -3297,6 +3299,15 @@ fun LiveTvScreen(
                 playWhenReady = true
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             }
+    }
+    // fIPTV: Bildrate des Fernsehers an den Sender anpassen (Einstellung im Ton-/Bild-Menü)
+    DisposableEffect(exoPlayer, activity) {
+        com.arflix.tv.fiptv.player.FiptvPicture.init(context)
+        val cleanup = com.arflix.tv.fiptv.player.FiptvPicture.attachFrameRate(activity, exoPlayer)
+        onDispose { cleanup() }
+    }
+    LaunchedEffect(com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) {
+        if (!com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) activity?.let { runCatching { com.arflix.tv.util.FrameRateUtils.restoreOriginalMode(it) } }
     }
 
     val liveNetwork = rememberIptvNetworkWatch()
@@ -5311,6 +5322,8 @@ fun LiveTvScreen(
                         if (view.player !== exoPlayer) {
                             view.player = exoPlayer
                         }
+                        // fIPTV: Bildformat (Einpassen / Füllen / Strecken)
+                        view.resizeMode = com.arflix.tv.fiptv.player.FiptvPicture.resizeMode
                         // With AI subtitles the stream's own subtitles are only read, not shown.
                         view.subtitleView?.visibility =
                             if (liveAiShows) android.view.View.INVISIBLE else android.view.View.VISIBLE
@@ -5607,7 +5620,7 @@ fun LiveTvScreen(
         }
 
             LaunchedEffect(isFullScreen, fullscreenGuideOpen, quickZapOpen, playingCatchupProgram, subtitlePickerOpen, audioPickerOpen) {
-                if (isFullScreen && !fullscreenGuideOpen && !quickZapOpen && !subtitlePickerOpen && !audioPickerOpen) {
+                if (isFullScreen && !fullscreenGuideOpen && !quickZapOpen && !subtitlePickerOpen && !audioPickerOpen && fiptvMatchPanel == null) {
                     delay(50L)
                     // With the controls engaged the HUD places focus in its button row (it sits
                     // inside this box, so the keys above still reach it); taking focus back here
@@ -5727,7 +5740,7 @@ fun LiveTvScreen(
 
         if (!searchOpen && isFullScreen && audioPickerOpen) {
             LiveTrackPickerOverlay(
-                title = stringResource(R.string.live_audio),
+                title = "Ton und Bild",
                 icon = Icons.Filled.Audiotrack,
                 channelName = playingChannel?.name.orEmpty(),
                 options = liveAudioOptions(liveTracks),
@@ -5739,8 +5752,23 @@ fun LiveTvScreen(
                     playingChannelId?.let { liveAudioChoices[it] = key }
                     applyLiveAudioChoice(exoPlayer, key)
                 },
-                extras = liveAudioFxRows(),
+                extras = liveAudioFxRows() + run {
+                    val g = actionGuideNowNext[playingChannelId] ?: state.snapshot.nowNext[playingChannelId]
+                    val now = g?.now
+                    if (now != null && com.arflix.tv.fiptv.sport.FiptvLiveMatchInfo.looksLikeSport(now.title, playingChannel?.name)) listOf(
+                        LiveFxRow(label = { "Spielinfos anzeigen (Stand, Ereignisse, Statistik)" }, active = { false }, onClick = {
+                            audioPickerOpen = false
+                            fiptvMatchPanel = now.title to now.startUtcMillis
+                        })
+                    ) else emptyList()
+                },
             )
+        }
+        fiptvMatchPanel?.let { (title, start) ->
+            if (isFullScreen) com.arflix.tv.fiptv.sport.FiptvLiveMatchPanel(title, start, onClose = {
+                fiptvMatchPanel = null
+                returnToHudControls()
+            })
         }
 
         if (!searchOpen) {

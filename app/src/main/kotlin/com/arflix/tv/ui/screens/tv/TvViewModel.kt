@@ -2134,7 +2134,7 @@ class TvViewModel @Inject constructor(
         val normalizedGroupName = lastGroupName.orEmpty().trim().ifBlank { current.lastGroupName }
         val normalizedFocusZone = lastFocusedZone.trim().ifBlank { current.lastFocusedZone.ifBlank { "GUIDE" } }
         val channelChanged = normalizedChannelId.isNotBlank() && normalizedChannelId != current.lastChannelId
-        val recentChannelIds = if (normalizedChannelId.isNotBlank() && (markOpened || channelChanged)) {
+        val recentChannelIds = if (normalizedChannelId.isNotBlank() && (markOpened || channelChanged) && !com.arflix.tv.fiptv.FiptvIncognito.enabled) {
             current.recentChannelIds
                 .filterNot { it == normalizedChannelId }
                 .plus(normalizedChannelId)

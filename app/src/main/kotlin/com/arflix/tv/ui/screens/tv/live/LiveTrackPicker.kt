@@ -210,4 +210,20 @@ internal fun liveAudioFxRows(): List<LiveFxRow> = listOf(
         active = { com.arflix.tv.fiptv.FiptvNightMode.enabled },
         onClick = { com.arflix.tv.fiptv.FiptvNightMode.toggle() },
     ),
+    // fIPTV (wie mtivi): Bild und Schlaf-Timer direkt im Player
+    LiveFxRow(
+        label = { "Bildformat: " + com.arflix.tv.fiptv.player.FiptvPicture.label() },
+        active = { com.arflix.tv.fiptv.player.FiptvPicture.mode != 0 },
+        onClick = { com.arflix.tv.fiptv.player.FiptvPicture.cycleMode() },
+    ),
+    LiveFxRow(
+        label = { "Bildrate anpassen (50/60 Hz): " + if (com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) "An" else "Aus" },
+        active = { com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate },
+        onClick = { com.arflix.tv.fiptv.player.FiptvPicture.toggleFrameRate() },
+    ),
+    LiveFxRow(
+        label = { "Schlaf-Timer: " + com.arflix.tv.fiptv.FiptvSleepTimer.label() },
+        active = { com.arflix.tv.fiptv.FiptvSleepTimer.minutes.value > 0 },
+        onClick = { com.arflix.tv.fiptv.FiptvSleepTimer.cycle() },
+    ),
 )

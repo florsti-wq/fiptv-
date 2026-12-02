@@ -8056,6 +8056,8 @@ class PlayerViewModel @Inject constructor(
         closing: Boolean = false
     ): Job? {
         if (progressDiscardedForIdle || duration <= 0) return null
+        // fIPTV: Inkognito – nichts merken, nichts melden
+        if (com.arflix.tv.fiptv.FiptvIncognito.enabled) return null
         // fIPTV: Weiterschauen für Anbieter-VOD und Mediathek (nur dort angemeldete Adressen)
         if (!currentIsLiveStreamPlayback) runCatching {
             com.arflix.tv.fiptv.FiptvResume.report(

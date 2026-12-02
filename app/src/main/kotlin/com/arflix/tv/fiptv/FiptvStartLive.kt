@@ -20,7 +20,21 @@ object FiptvStartLive {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         enabled = p.getBoolean("enabled", false)
         lastChannelId = p.getString("last", null)
+        view = p.getInt("view", 0).coerceIn(0, VIEWS.lastIndex)
     }
+
+    /** fIPTV (wie mtivi): womit Live TV beginnt – 0 zuletzt, 1 Alle Sender, 2 Favoriten, 3 Sport */
+    val VIEWS = listOf("Wie zuletzt", "Alle Sender", "Favoriten", "Sport")
+    var view by mutableStateOf(0)
+        private set
+    fun cycleView() {
+        view = (view + 1) % VIEWS.size
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("view", view)?.apply()
+    }
+    fun viewLabel() = VIEWS[view]
+    /** Kategorie beim Öffnen von Live TV (null = wie zuletzt) */
+    fun startCategory(): String? = when (view) { 1 -> "all"; 2 -> "fav"; else -> null }
+    val startInSports: Boolean get() = view == 3
 
     fun toggle() {
         enabled = !enabled

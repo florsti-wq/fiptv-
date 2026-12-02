@@ -1,6 +1,9 @@
 package com.arflix.tv.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BugReport
@@ -109,6 +112,28 @@ internal fun FiptvMobilePlaybackRows() {
             value = onOff(FiptvStartLive.enabled),
             toggleChecked = FiptvStartLive.enabled,
             onClick = { FiptvStartLive.toggle() },
+        )
+        MobileSettingsRow(
+            icon = Icons.Default.LiveTv,
+            title = "Live TV beginnt mit",
+            subtitle = "Was beim Öffnen von Live TV zuerst kommt",
+            value = FiptvStartLive.viewLabel(),
+            onClick = { FiptvStartLive.cycleView() },
+        )
+        MobileSettingsRow(
+            icon = Icons.Default.AspectRatio,
+            title = "Bildformat Live TV",
+            subtitle = "Einpassen, Füllen (zuschneiden) oder Strecken",
+            value = com.arflix.tv.fiptv.player.FiptvPicture.label(),
+            onClick = { com.arflix.tv.fiptv.player.FiptvPicture.cycleMode() },
+        )
+        MobileSettingsRow(
+            icon = Icons.Default.VisibilityOff,
+            title = "Inkognito",
+            subtitle = "Bis zum Ausschalten oder Neustart: kein Weiterschauen, kein Verlauf, keine Meldung an Trakt",
+            value = onOff(com.arflix.tv.fiptv.FiptvIncognito.enabled),
+            toggleChecked = com.arflix.tv.fiptv.FiptvIncognito.enabled,
+            onClick = { com.arflix.tv.fiptv.FiptvIncognito.toggle() },
         )
         MobileSettingsRow(
             icon = Icons.Default.PictureInPicture,

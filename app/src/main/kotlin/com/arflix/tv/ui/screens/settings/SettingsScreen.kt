@@ -103,6 +103,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Widgets
@@ -344,7 +345,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
             (if (BuildConfig.AUDIO_SYNC_AVAILABLE) listOf(48) else emptyList()) +
             listOf(39, 9, 45)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33) + LIVE_AI_SUBS_ROWS
-        "playback" -> listOf(73, 74, 75, 76, 80, 64, 70, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
+        "playback" -> listOf(73, 74, 75, 76, 80, 64, 70, 82, 83, 84, 81, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
         "appearance" -> listOf(62, 63, 65, 67, 68, 66, 17, 49, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69)
         "profiles" -> listOf(19, 61)
         "network" -> listOf(77, 78, 79, 25, 26, 35)
@@ -1482,6 +1483,10 @@ fun SettingsScreen(
                                                 68 -> com.arflix.tv.fiptv.FiptvSpace.cyclePalette()
                                                 69 -> com.arflix.tv.fiptv.FiptvEffects.openLastCrash()
                                                 70 -> com.arflix.tv.fiptv.FiptvStartLive.toggle()
+                                                81 -> com.arflix.tv.fiptv.FiptvIncognito.toggle()
+                                                82 -> com.arflix.tv.fiptv.FiptvStartLive.cycleView()
+                                                83 -> { com.arflix.tv.fiptv.player.FiptvPicture.cycleMode() }
+                                                84 -> { com.arflix.tv.fiptv.player.FiptvPicture.toggleFrameRate() }
                                                 71 -> com.arflix.tv.fiptv.FiptvNightMode.toggle()
                                                 72 -> com.arflix.tv.fiptv.FiptvPip.toggle()
                                                 73 -> com.arflix.tv.fiptv.FiptvEffects.openLibrary()
@@ -7052,6 +7057,10 @@ private fun TvGeneralSettingsRows(
                 76 -> SettingsRow(Icons.Default.Schedule, "Zeitversatz Programm", "Liegt das Programm deines Anbieters immer daneben? Hier für alle Sender verschieben – einzelne Sender im Sendermenü", com.arflix.tv.fiptv.live.FiptvEpgOffset.globalMinutes.let { com.arflix.tv.fiptv.live.FiptvEpgOffset.label(it) }, focusedIndex == localIndex, { com.arflix.tv.fiptv.live.FiptvEpgOffset.cycleGlobal() }, Modifier.settingsFocusSlot(localIndex))
                 75 -> SettingsRow(Icons.Default.Schedule, "Live-Verzögerung", "Wie nah Live TV am echten Geschehen ist. Niedriger = schneller beim Sport, aber bei schwacher Leitung eher Ruckler", com.arflix.tv.fiptv.player.FiptvLiveLatency.mode.let { com.arflix.tv.fiptv.player.FiptvLiveLatency.label() }, focusedIndex == localIndex, { com.arflix.tv.fiptv.player.FiptvLiveLatency.cycle() }, Modifier.settingsFocusSlot(localIndex))
                 74 -> SettingsToggleRow("Live-Pause", "Beim Pausieren eines Senders wird zwischengespeichert, danach geht es zeitversetzt weiter", com.arflix.tv.fiptv.rec.FiptvTimeshift.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.rec.FiptvTimeshift.toggle() }, Modifier.settingsFocusSlot(localIndex))
+                81 -> SettingsToggleRow("Inkognito", "Bis zum Ausschalten oder Neustart: kein Weiterschauen, keine zuletzt gesehenen Sender, keine Meldung an Trakt", com.arflix.tv.fiptv.FiptvIncognito.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvIncognito.toggle() }, Modifier.settingsFocusSlot(localIndex))
+                82 -> SettingsRow(Icons.Default.LiveTv, "Live TV beginnt mit", "Was beim Öffnen von Live TV zuerst kommt", com.arflix.tv.fiptv.FiptvStartLive.viewLabel(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvStartLive.cycleView() }, Modifier.settingsFocusSlot(localIndex))
+                83 -> SettingsRow(Icons.Default.AspectRatio, "Bildformat Live TV", "Einpassen, Füllen (zuschneiden) oder Strecken – auch im Player über Ton und Bild", com.arflix.tv.fiptv.player.FiptvPicture.label(), focusedIndex == localIndex, { com.arflix.tv.fiptv.player.FiptvPicture.cycleMode() }, Modifier.settingsFocusSlot(localIndex))
+                84 -> SettingsToggleRow("Bildrate anpassen (Live TV)", "Fernseher schaltet auf die Bildrate des Senders (z. B. 50 Hz) – flüssiger, kurzer schwarzer Moment beim Umschalten", com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate, focusedIndex == localIndex, { com.arflix.tv.fiptv.player.FiptvPicture.toggleFrameRate() }, Modifier.settingsFocusSlot(localIndex))
                 70 -> SettingsToggleRow("Mit letztem Sender starten", "Nach der Profilauswahl direkt den zuletzt gesehenen Sender im Vollbild öffnen", com.arflix.tv.fiptv.FiptvStartLive.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvStartLive.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 71 -> SettingsToggleRow("Nachtmodus (Ton)", "Gleicht laute und leise Stellen an – Werbung wird leiser, Dialoge verständlicher", com.arflix.tv.fiptv.FiptvNightMode.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvNightMode.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 72 -> SettingsToggleRow("Bild-in-Bild (Handy)", "Beim Verlassen der App läuft das Video in einem kleinen Fenster weiter", com.arflix.tv.fiptv.FiptvPip.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvPip.toggle() }, Modifier.settingsFocusSlot(localIndex))
