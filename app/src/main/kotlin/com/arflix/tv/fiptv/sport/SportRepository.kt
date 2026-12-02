@@ -484,7 +484,6 @@ object SportRepository {
             "Partly Sunny" to "Teils sonnig", "Indoor" to "Halle")
         return m.entries.firstOrNull { s.equals(it.key, true) }?.value ?: m.entries.firstOrNull { s.contains(it.key, true) }?.value ?: s
     }
-    }
 
     // ---------- Auswertung ----------
 
