@@ -1718,7 +1718,7 @@ class DetailsViewModel @Inject constructor(
     }
 
     private fun sortPlayableStreamsFirst(streams: List<StreamSource>): List<StreamSource> {
-        return streams.sortedBy { if (isPendingDebridStream(it)) 1 else 0 }
+        return streams.sortedBy { (if (isPendingDebridStream(it)) 1 else 0) + (if (com.arflix.tv.fiptv.FiptvDiscImage.isUnplayable(it)) 2 else 0) }
     }
 
     /**

@@ -55,7 +55,7 @@ function text(stream: CompatStream) {
 export function streamContainer(stream: CompatStream): string {
   if (stream.media?.container) return stream.media.container.toLowerCase();
   return mediaPath(stream.url ?? "").match(/\.([a-z0-9]+)$/)?.[1]
-    ?? text(stream).match(/\b(mkv|mp4|webm|matroska|avi|wmv|flv)\b/)?.[1] ?? "";
+    ?? text(stream).match(/\b(mkv|mp4|webm|matroska|avi|wmv|flv|iso|rar|zip|7z)\b/)?.[1] ?? "";
 }
 export function streamTransport(stream: CompatStream): NonNullable<StreamSource["transport"]> {
   if (stream.transport) return stream.transport;
