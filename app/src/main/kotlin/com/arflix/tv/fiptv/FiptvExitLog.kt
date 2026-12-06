@@ -23,7 +23,9 @@ import org.json.JSONObject
 object FiptvExitLog {
     private const val PREFS = "fiptv_exit_log"
     private const val MAX = 15
-    private val handler = Handler(Looper.getMainLooper())
+    // Eigener Hintergrund-Thread: Messen und Speichern nie auf dem Bild-Thread (flüssige Wiedergabe)
+    private val handler by lazy { Handler(android.os.HandlerThread("fiptv-exitlog", android.os.Process.THREAD_PRIORITY_BACKGROUND).apply { start() }.looper) }
+    @Volatile private var looping = false
     private var app: Context? = null
     private var activityRef: java.lang.ref.WeakReference<Activity>? = null
 
@@ -95,9 +97,13 @@ object FiptvExitLog {
         save(ctx, entries)
         p.edit().putLong("start", now).putLong("installed", installTime(ctx)).putInt("version", BuildConfig.VERSION_CODE).putBoolean("clean", false).putLong("beat", now)
             .remove("trim").remove("trimAt").remove("screen").putBoolean("low", false).apply()
-        runCatching { ctx.registerComponentCallbacks(trimCallback) }
-        measure()
-        beat()
+        if (!looping) {
+            // Nur einmal pro Prozess – sonst liefen nach jedem Neuaufbau der Activity mehrere Schleifen parallel
+            looping = true
+            runCatching { ctx.registerComponentCallbacks(trimCallback) }
+            handler.post { measure() }
+            beat()
+        }
     }
 
     /** Zeitpunkt, an dem diese Version installiert wurde */
@@ -110,7 +116,7 @@ object FiptvExitLog {
         handler.postDelayed({
             measure()
             beat()
-        }, 5_000L)
+        }, 10_000L)
     }
 
     /** Lebenszeichen mit Speicherwerten (für Geräte ohne Systemgrund) */
@@ -138,7 +144,7 @@ object FiptvExitLog {
 
     private val trimCallback = object : android.content.ComponentCallbacks2 {
         override fun onTrimMemory(level: Int) {
-            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("trim", level)?.putLong("trimAt", System.currentTimeMillis())?.commit()
+            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("trim", level)?.putLong("trimAt", System.currentTimeMillis())?.apply()
         }
         override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
         @Deprecated("Deprecated in Java")

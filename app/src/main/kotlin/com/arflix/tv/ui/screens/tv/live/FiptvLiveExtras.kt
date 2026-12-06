@@ -42,13 +42,12 @@ internal fun rememberFiptvLiveExtras(): FiptvLiveExtras {
 internal fun FiptvLiveExtrasEffects(extras: FiptvLiveExtras, exoPlayer: ExoPlayer, activity: Activity?) {
     val context = LocalContext.current
     // Bildrate des Fernsehers an den Sender anpassen
-    DisposableEffect(exoPlayer, activity) {
-        com.arflix.tv.fiptv.player.FiptvPicture.init(context)
-        val cleanup = com.arflix.tv.fiptv.player.FiptvPicture.attachFrameRate(activity, exoPlayer)
+    remember(context) { com.arflix.tv.fiptv.player.FiptvPicture.init(context); true }
+    val matchOn = com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate
+    // Nur messen, wenn „Bildrate anpassen“ an ist – sonst keine Arbeit pro Bild
+    DisposableEffect(exoPlayer, activity, matchOn) {
+        val cleanup = if (matchOn) com.arflix.tv.fiptv.player.FiptvPicture.attachFrameRate(activity, exoPlayer) else ({})
         onDispose { cleanup() }
-    }
-    LaunchedEffect(com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) {
-        if (!com.arflix.tv.fiptv.player.FiptvPicture.matchFrameRate) activity?.let { runCatching { com.arflix.tv.util.FrameRateUtils.restoreOriginalMode(it) } }
     }
     // Chromecast: sobald verbunden, den Sender laden
     val castState by extras.castManager.castState.collectAsState()
