@@ -7,6 +7,7 @@ import { ACCENTS, ACCENT_NAMES } from "@/lib/accents";
 import { isLinux, isMac, isWindows, setVlcProtocolReady, triggerDownload, vlcProtocolReady, VLC_SETUP_SH_URL, VLC_SETUP_URL } from "@/lib/externalPlayers";
 import { useAppPick } from "@/lib/store";
 import { DownloadsPanel } from "../DownloadsPanel";
+import { FiptvLanShare } from "./FiptvLanShare";
 import { Group, Row, Segmented, Select, SectionHeader, Status, Swatches, TextInput, Toggle } from "../ui";
 
 const settingsKey = "arvio.web.settings";
@@ -153,6 +154,7 @@ export function BrowserSection() {
   return (
     <>
       <SectionHeader title="This browser" description="Player, VLC and download options for the browser you're using now." />
+      <FiptvLanShare />
       <Group title="Player">
         <Row id="default-player" label="Preferred player for manual sources" hint="Autoplay always plays in this browser. Choose external players manually from Sources." scope="web">
           <Select label="Preferred player" value={settings.defaultPlayer} onChange={(v) => set({ defaultPlayer: v })}

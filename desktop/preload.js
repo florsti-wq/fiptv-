@@ -14,5 +14,9 @@ contextBridge.exposeInMainWorld("fiptvDesktop", {
   // fIPTV: an Smart-TV senden (DLNA)
   dlnaDiscover: () => ipcRenderer.invoke("fiptv:dlna-discover"),
   dlnaPlay: (input) => ipcRenderer.invoke("fiptv:dlna-play", input),
-  dlnaStop: (controlUrl) => ipcRenderer.invoke("fiptv:dlna-stop", controlUrl)
+  dlnaStop: (controlUrl) => ipcRenderer.invoke("fiptv:dlna-stop", controlUrl),
+  // fIPTV: im Heimnetz freigeben (Samsung-TV, iPhone)
+  lanGet: () => ipcRenderer.invoke("fiptv:lan-get"),
+  lanSet: (enabled) => ipcRenderer.invoke("fiptv:lan-set", enabled),
+  lanRenew: () => ipcRenderer.invoke("fiptv:lan-renew")
 });

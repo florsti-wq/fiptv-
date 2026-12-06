@@ -504,7 +504,123 @@ ipcMain.handle("fiptv:timeshift-stop", () => { timeshiftStop(); return true; });
 ipcMain.handle("fiptv:timeshift-status", () => timeshift
   ? { id: timeshift.id, bytes: timeshift.rec.bytes, running: timeshift.rec.running, error: timeshift.rec.error } : null);
 
+
+// ---------------------------------------------------------------------------
+// fIPTV: im Heimnetz freigeben – Samsung-TV, iPhone usw. öffnen fIPTV im Browser über diesen PC.
+// Eigener kleiner Zugang auf Port 38920: nur aus dem Heimnetz, nur mit Zugangscode (einmal je Gerät).
+// ---------------------------------------------------------------------------
+const LAN_PORT = 38920;
+let lanServer = null;
+const lanFails = new Map(); // ip -> { count, since }
+
+function lanConfig() {
+  const config = readConfig();
+  const lan = config.lan || {};
+  if (!lan.code || !lan.token) {
+    lan.code = String(crypto.randomInt(100000, 1000000));
+    lan.token = crypto.randomBytes(24).toString("hex");
+    writeConfig({ ...config, lan });
+  }
+  return lan;
+}
+
+function lanAddresses() {
+  const os = require("node:os");
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family === "IPv4" && !a.internal && isPrivateIp(a.address)) out.push(`http://${a.address}:${LAN_PORT}`);
+    }
+  }
+  return out;
+}
+
+function isPrivateIp(ip) {
+  const v = String(ip || "").replace(/^::ffff:/, "");
+  return /^(10\.|192\.168\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(v) || v === "::1" || /^f[cd]|^fe80/i.test(v);
+}
+
+function lanCookie(req) {
+  const m = /(?:^|;\s*)fiptv_lan=([a-f0-9]{48})/.exec(req.headers.cookie || "");
+  return m ? m[1] : "";
+}
+
+function lanLoginPage(res, message) {
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fIPTV</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111218;color:#f1f5f9;font:18px system-ui,sans-serif}
+form{display:flex;flex-direction:column;gap:14px;width:min(420px,90vw);text-align:center}h1{margin:0;color:#7ef2ff}
+input{font-size:32px;letter-spacing:8px;text-align:center;padding:12px;border-radius:12px;border:2px solid #334;background:#1b1d26;color:#fff}
+input:focus,button:focus{outline:3px solid #7ef2ff}button{font-size:20px;padding:14px;border-radius:12px;border:0;background:#22d3ee;color:#001018;font-weight:700}
+p{color:#9aa3b2;margin:0}.err{color:#fca5a5}</style></head><body><form method="post" action="/fiptv-lan/login">
+<h1>fIPTV</h1><p>Zugangscode eingeben. Du findest ihn am PC in der fIPTV-App unter Einstellungen → Dieser Browser → „Im Heimnetz freigeben“.</p>
+${message ? `<p class="err">${message}</p>` : ""}<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus required>
+<button type="submit">Weiter</button></form></body></html>`;
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.end(html);
+}
+
+function lanHandle(req, res) {
+  const ip = req.socket.remoteAddress || "";
+  if (!isPrivateIp(ip)) { res.writeHead(403); res.end("Nur im Heimnetz"); return; }
+  const lan = lanConfig();
+  if (req.url === "/fiptv-lan/login" && req.method === "POST") {
+    const fail = lanFails.get(ip);
+    if (fail && fail.count >= 8 && Date.now() - fail.since < 10 * 60_000) { lanLoginPage(res, "Zu viele Versuche. Bitte in 10 Minuten noch einmal."); return; }
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 1000) req.destroy(); });
+    req.on("end", () => {
+      const code = (new URLSearchParams(body).get("code") || "").trim();
+      if (code && code === lan.code) {
+        lanFails.delete(ip);
+        res.writeHead(303, { location: "/", "set-cookie": `fiptv_lan=${lan.token}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax` });
+        res.end();
+      } else {
+        const f = lanFails.get(ip);
+        lanFails.set(ip, f && Date.now() - f.since < 10 * 60_000 ? { count: f.count + 1, since: f.since } : { count: 1, since: Date.now() });
+        lanLoginPage(res, "Der Code stimmt nicht.");
+      }
+    });
+    return;
+  }
+  if (lanCookie(req) !== lan.token) { lanLoginPage(res, ""); return; }
+  const upstream = http.request({ host: "127.0.0.1", port: PORT, method: req.method, path: req.url, headers: req.headers }, (up) => {
+    res.writeHead(up.statusCode || 502, up.headers);
+    up.pipe(res);
+  });
+  upstream.on("error", () => { if (!res.headersSent) { res.writeHead(502, { "content-type": "text/plain; charset=utf-8" }); res.end("fIPTV startet noch – bitte gleich neu laden."); } else res.destroy(); });
+  res.on("close", () => upstream.destroy());
+  req.pipe(upstream);
+}
+
+function lanStart() {
+  if (lanServer) return;
+  lanServer = http.createServer(lanHandle);
+  lanServer.on("error", (e) => { console.error("Heimnetz-Freigabe:", e.message); lanServer = null; });
+  lanServer.listen(LAN_PORT, "0.0.0.0");
+}
+function lanStop() { if (lanServer) { try { lanServer.close(); } catch {} lanServer = null; } }
+
+ipcMain.handle("fiptv:lan-get", () => {
+  const lan = lanConfig();
+  return { enabled: Boolean(lan.enabled), running: Boolean(lanServer), code: lan.code, addresses: lanAddresses() };
+});
+ipcMain.handle("fiptv:lan-set", (_e, enabled) => {
+  const config = readConfig();
+  const lan = { ...lanConfig(), enabled: Boolean(enabled) };
+  writeConfig({ ...config, lan });
+  if (lan.enabled) lanStart(); else lanStop();
+  return true;
+});
+ipcMain.handle("fiptv:lan-renew", () => {
+  // Neuer Code und neuer Schlüssel: alle bisher verbundenen Geräte müssen den Code neu eingeben.
+  const config = readConfig();
+  const lan = { ...(config.lan || {}), code: String(crypto.randomInt(100000, 1000000)), token: crypto.randomBytes(24).toString("hex") };
+  writeConfig({ ...config, lan });
+  return true;
+});
+
 app.whenReady().then(() => {
+  if (readConfig().lan?.enabled) lanStart();
   timeshiftCleanupAll();
   allowProviderCors();
   buildMenu();
@@ -515,7 +631,7 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdates(false), 6 * 60 * 60 * 1000);
 });
 
-app.on("window-all-closed", () => { quitting = true; timeshiftStop(); stopServer(); app.quit(); });
+app.on("window-all-closed", () => { quitting = true; timeshiftStop(); lanStop(); stopServer(); app.quit(); });
 app.on("before-quit", () => {
   quitting = true; stopServer();
   if (timeshift) { try { timeshift.rec.stop(); fs.rmSync(timeshift.file, { force: true }); } catch { /* egal */ } timeshift = null; }
