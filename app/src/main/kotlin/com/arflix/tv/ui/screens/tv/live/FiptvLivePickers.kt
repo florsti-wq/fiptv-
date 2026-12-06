@@ -393,18 +393,20 @@ internal fun FiptvGuideDayPicker(onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     PickerFrame(
         title = "Programm: Tag wählen",
-        hint = "Der Programmführer zeigt den gewählten Tag ab 0 Uhr. „Heute“ springt zurück zur aktuellen Zeit. Wie viele Tage es gibt, hängt von deinen Programmdaten ab.",
+        hint = "Der Programmführer zeigt den gewählten Tag ab 0 Uhr. „Heute“ springt zurück zur aktuellen Zeit. Vergangene Tage (bis 7 zurück) zeigen gespeicherte Sendungen – bei Sendern mit Archiv lassen sie sich abspielen. Wie viele Tage es gibt, hängt von deinen Programmdaten ab.",
         onDismiss = onDismiss,
     ) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(7) { d ->
+        val days = (-com.arflix.tv.fiptv.live.FiptvGuideView.PAST_DAYS..com.arflix.tv.fiptv.live.FiptvGuideView.FUTURE_DAYS).toList()
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (days.indexOf(0) - 2).coerceAtLeast(0))
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(days) { d ->
                 PickerRow(
                     com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d),
                     if (d == com.arflix.tv.fiptv.live.FiptvGuideView.day) "gewählt" else "",
                     focusRequester = if (d == 0) first else null,
                 ) {
                     com.arflix.tv.fiptv.live.FiptvGuideView.chooseDay(d)
-                    if (d > 0) android.widget.Toast.makeText(ctx, "Programm für " + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d) +
+                    if (d != 0) android.widget.Toast.makeText(ctx, "Programm für " + com.arflix.tv.fiptv.live.FiptvGuideView.dayLabel(d) +
                         " – zurück: Menü-Taste → Tag wählen → Heute", android.widget.Toast.LENGTH_LONG).show()
                     onDismiss()
                 }

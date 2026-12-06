@@ -112,7 +112,7 @@ export function GuideGrid({ channels, favorites, nowNext, settled, selectedId, p
   const WINDOW_HOURS = Math.max(2, Math.round(GUIDE_WINDOW_HOURS / zoom));
   const windowStart = manualStart ?? currentStart;
   const windowEnd = windowStart + WINDOW_HOURS * 3_600_000;
-  const minStart = currentStart - 48 * 3_600_000;
+  const minStart = currentStart - 7 * 24 * 3_600_000; // fIPTV: 7 Tage zurück (Sendung verpasst)
   const maxStart = currentStart + 7 * 24 * 3_600_000 - WINDOW_HOURS * 3_600_000;
   const totalWidth = WINDOW_HOURS * 60 * PX_PER_MIN;
   const root = useRef<HTMLDivElement>(null);
@@ -227,9 +227,9 @@ export function GuideGrid({ channels, favorites, nowNext, settled, selectedId, p
         <button type="button" className="guide-now" onClick={() => { setClock(Date.now()); setManualStart(null); focusTime.current = null; }}>{translateUi("Now")}</button>
         <button type="button" title={translateUi("Next four hours")} aria-label={translateUi("Next four hours")} disabled={windowStart >= maxStart} onClick={() => shiftWindow(windowStart + 4 * 3_600_000)}><ChevronRight size={18} /></button>
         <span aria-live="polite">{formatGuideDay(windowStart)} · {formatGuideTime(windowStart, clockFormat)}–{formatGuideTime(windowEnd, clockFormat)}</span>
-        <select className="guide-day-select" aria-label="Tag" value={String(Math.max(0, Math.floor((windowStart - new Date(new Date(clock).toDateString()).getTime()) / 86_400_000)))}
+        <select className="guide-day-select" aria-label="Tag" value={String(Math.max(-7, Math.min(7, Math.floor((windowStart - new Date(new Date(clock).toDateString()).getTime()) / 86_400_000))))}
           onChange={(e) => { const d = Number(e.target.value); const day0 = new Date(new Date(clock).toDateString()).getTime(); if (d === 0) { setManualStart(null); } else shiftWindow(day0 + d * 86_400_000 + 18 * 3_600_000); }}>
-          {Array.from({ length: 7 }, (_, d) => <option key={d} value={d}>{d === 0 ? "Heute" : d === 1 ? "Morgen" : new Date(Date.now() + d * 86_400_000).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</option>)}
+          {Array.from({ length: 15 }, (_, i) => i - 7).map((d) => <option key={d} value={d}>{d === 0 ? "Heute" : d === 1 ? "Morgen" : d === -1 ? "Gestern" : new Date(Date.now() + d * 86_400_000).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</option>)}
         </select>
         <button type="button" title="Zoom des Zeitrasters" onClick={() => { const n = (zoomIdx + 1) % GUIDE_ZOOM_FACTORS.length; setZoomIdx(n); setGuideZoom(n); }}>{GUIDE_ZOOM_LABELS[zoomIdx]}</button>
       </div>

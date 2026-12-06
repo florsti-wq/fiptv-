@@ -1690,8 +1690,8 @@ fun LiveTvScreen(
         }
         val queryAnchor = guideQueryBucket * 15L * 60_000L
         // fIPTV: anderer Tag im Programmführer – ganzen Tag laden
-        val start = if (fiptvGuideDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) - 3_600_000L else queryAnchor - VisibleGuidePastWindowMs
-        val end = if (fiptvGuideDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) + 25L * 3_600_000L else queryAnchor + VisibleGuideFutureWindowMs
+        val start = if (fiptvGuideDay != 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) - 3_600_000L else queryAnchor - VisibleGuidePastWindowMs
+        val end = if (fiptvGuideDay != 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvGuideDay) + 25L * 3_600_000L else queryAnchor + VisibleGuideFutureWindowMs
         val startedAt = System.currentTimeMillis()
         val indexed = withContext(Dispatchers.IO) {
             viewModel.iptvRepository.indexedGuideWindow(ids, start, end)

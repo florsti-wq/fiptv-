@@ -209,14 +209,14 @@ fun EpgGrid(
 
     val pastWindowMinutes = if (compact) CompactEpgPastWindowMinutes else EpgPastWindowMinutes
     val futureWindowMinutes = if (compact) CompactEpgFutureWindowMinutes else EpgFutureWindowMinutes
-    // fIPTV: anderer Tag (1–6) zeigt den ganzen Tag ab 0 Uhr
+    // fIPTV: anderer Tag (−7 bis +7) zeigt den ganzen Tag ab 0 Uhr
     val fiptvDay = com.arflix.tv.fiptv.live.FiptvGuideView.day
     val windowStartMillis = remember(clockTickMillis, pastWindowMinutes, fiptvDay) {
-        if (fiptvDay > 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvDay)
+        if (fiptvDay != 0) com.arflix.tv.fiptv.live.FiptvGuideView.dayStart(fiptvDay)
         else roundedGuideWindowStart(clockTickMillis, pastWindowMinutes)
     }
     val windowEndMillis = remember(windowStartMillis, futureWindowMinutes, fiptvDay) {
-        if (fiptvDay > 0) windowStartMillis + 24L * 3_600_000L
+        if (fiptvDay != 0) windowStartMillis + 24L * 3_600_000L
         else windowStartMillis + (pastWindowMinutes + futureWindowMinutes) * 60L * 1000L
     }
     val slotCount = remember(windowStartMillis, windowEndMillis) {
