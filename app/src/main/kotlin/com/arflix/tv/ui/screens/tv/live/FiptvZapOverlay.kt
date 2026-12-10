@@ -72,19 +72,7 @@ internal fun FiptvZapOverlay(
     var bannerVisible by remember { mutableStateOf(false) }
     val frames = rememberUpdatedState(firstFrameSignal)
 
-    LaunchedEffect(zapSignal) {
-        if (zapSignal == 0) return@LaunchedEffect
-        val frameAtZap = frames.value
-        if (FiptvEffects.animations) {
-            val from = if (direction >= 0) 1f else -1f
-            if (kotlin.math.abs(curtain.value) >= 1f) curtain.snapTo(from)
-            curtain.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
-            withTimeoutOrNull(2_500) { snapshotFlow { frames.value }.first { it != frameAtZap } }
-            delay(60)
-            curtain.animateTo(-from, tween(240, easing = FastOutSlowInEasing))
-            curtain.snapTo(2f)
-        }
-    }
+    // Vorhang mit Sendernamen beim Umschalten entfernt (Wunsch: kein Zwischenbild, schneller sichtbar)
     LaunchedEffect(zapSignal, showBanner) {
         if (zapSignal == 0 || !showBanner) { bannerVisible = false; return@LaunchedEffect }
         bannerVisible = true
