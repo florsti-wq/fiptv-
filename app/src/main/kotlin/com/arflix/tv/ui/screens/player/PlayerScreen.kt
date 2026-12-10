@@ -1345,7 +1345,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                     // Enable fallback decoders for any format issues
                     .setEnableDecoderFallback(true)
                     // fIPTV: nach eingefrorenem Bild Software-Decoder zuerst (bis zum Geräte-Neustart)
-                    .let { com.arflix.tv.fiptv.player.FiptvDecoderGuard.apply(it, context) }
+                    .let { com.arflix.tv.fiptv.player.FiptvDecoderGuard.apply(it, context, allowSoftware = false) }
             )
             .setLoadControl(loadControl)
             // Configure track selection for maximum compatibility

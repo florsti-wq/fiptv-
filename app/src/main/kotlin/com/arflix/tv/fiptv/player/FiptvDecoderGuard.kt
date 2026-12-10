@@ -18,7 +18,10 @@ import kotlin.coroutines.coroutineContext
  * Passiert auf Fire TV, wenn Fire OS die App nach einem Update hart beendet, während ein Video läuft –
  * der Hardware-Decoder bleibt dann bis zum Neustart des Geräts hängen.
  * 1) Erkennen: Wiedergabe läuft, aber > 6 s kein neues Bild → Stream neu aufbauen.
- * 2) Wieder eingefroren (innerhalb 2 Min.) → Software-Decoder bis zum nächsten Geräte-Neustart.
+ * 2) Wieder eingefroren (innerhalb 2 Min.) → Software-Decoder für Live TV, nur bis fIPTV neu startet.
+ * Nur „eingefroren“, wenn der Ton weiterläuft – hängt der Stream selbst (Netz/Anbieter), ist das kein Decoder-Problem.
+ * Früher galt der Software-Modus bis zum Geräte-Neustart und auch für Filme/Mediathek: Bild ruckelte dann überall
+ * und Live-Sender blieben hängen (Software-Decoder zu langsam für HD mit 50 Bildern/s).
  */
 @UnstableApi
 object FiptvDecoderGuard {
@@ -28,31 +31,27 @@ object FiptvDecoderGuard {
     @Volatile private var software: Boolean? = null
     private var lastRecoveryAt = 0L
 
-    /** Software-Decoder aktiv? Gilt nur bis zum nächsten Geräte-Neustart. */
+    /** Software-Decoder aktiv? Gilt nur, bis fIPTV neu startet (nicht mehr gespeichert). */
     fun softwareDecoding(context: Context): Boolean {
         software?.let { return it }
+        // alten, gespeicherten Software-Modus (bis Geräte-Neustart) aufheben
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val bootAt = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-        val savedBoot = p.getLong("boot", 0L)
-        val on = p.getBoolean("software", false) && kotlin.math.abs(savedBoot - bootAt) < 120_000L
-        if (!on && p.getBoolean("software", false)) p.edit().putBoolean("software", false).apply()
-        software = on
-        return on
+        if (p.getBoolean("software", false)) p.edit().putBoolean("software", false).apply()
+        software = false
+        return false
     }
 
     private fun enableSoftware(context: Context) {
-        val bootAt = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("software", true).putLong("boot", bootAt).apply()
         software = true
         generation.intValue++
     }
 
     /** Decoder-Auswahl: im Software-Modus Software-Decoder (und FFmpeg-Erweiterung) zuerst. */
-    fun apply(factory: DefaultRenderersFactory, context: Context): DefaultRenderersFactory {
+    fun apply(factory: DefaultRenderersFactory, context: Context, allowSoftware: Boolean = true): DefaultRenderersFactory {
         factory.setEnableDecoderFallback(true)
         // fIPTV: FFmpeg-Ton (DTS, TrueHD, AC-3/E-AC-3 …), wenn das Gerät den Ton selbst nicht kann
         factory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        if (softwareDecoding(context)) {
+        if (allowSoftware && softwareDecoding(context)) {
             factory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             factory.setMediaCodecSelector(SOFTWARE_FIRST)
         }
@@ -69,6 +68,7 @@ object FiptvDecoderGuard {
     suspend fun watch(player: ExoPlayer, context: Context, restart: () -> Unit) {
         var lastRendered = -1
         var stalledSince = 0L
+        var stalledPos = 0L
         while (coroutineContext.isActive) {
             delay(2_000)
             val counters = player.videoDecoderCounters
@@ -78,12 +78,14 @@ object FiptvDecoderGuard {
             val rendered = counters.renderedOutputBufferCount
             val now = SystemClock.elapsedRealtime()
             if (rendered != lastRendered) { lastRendered = rendered; stalledSince = 0L; continue }
-            if (stalledSince == 0L) { stalledSince = now; continue }
+            if (stalledSince == 0L) { stalledSince = now; stalledPos = player.currentPosition; continue }
             if (now - stalledSince < 6_000) continue
+            // Nur wenn der Ton weitergelaufen ist (Position +4 s) – sonst hängt der Stream, nicht der Decoder
+            if (player.currentPosition - stalledPos < 4_000) { stalledSince = 0L; lastRendered = -1; continue }
             // Bild steht seit > 6 s, Wiedergabe läuft
             stalledSince = 0L; lastRendered = -1
             if (now - lastRecoveryAt < 120_000 && !softwareDecoding(context)) {
-                Toast.makeText(context, "Bild hing – fIPTV nutzt bis zum nächsten Fire-TV-Neustart den Software-Decoder", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Bild hing – Live TV nutzt bis zum Neustart von fIPTV den Software-Decoder", Toast.LENGTH_LONG).show()
                 enableSoftware(context)
                 return
             }
