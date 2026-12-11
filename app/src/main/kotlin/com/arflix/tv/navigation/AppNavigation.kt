@@ -550,6 +550,39 @@ fun AppNavigation(
             }
         }
 
+        // fIPTV: Meine Filme (Heimserver)
+        composable(FiptvNav.MYFILMS) {
+            NavigationRailScreen(navigationRailInset, bottomInset = navigationRailBottomInset) {
+                DisposableEffect(calendarViewModel) {
+                    calendarViewModel.onVisible()
+                    onDispose { calendarViewModel.onHidden() }
+                }
+                WatchlistScreen(
+                    calendarViewModel = calendarViewModel,
+                    onCalendarOpenRelease = { release ->
+                        navController.navigate(Screen.Details.createRoute(release.media.mediaType, release.media.id,
+                            release.seasonNumber, release.episodeNumber))
+                    },
+                    currentProfile = currentProfile,
+                    onNavigateToDetails = { mediaType, mediaId ->
+                        navController.navigate(Screen.Details.createRoute(mediaType, mediaId))
+                    },
+                    onNavigateToHome = { navigateHome() },
+                    onNavigateToSearch = { navigateTopLevel(Screen.Search.route) },
+                    onNavigateToTv = { navigateTopLevel(Screen.Tv.createRoute()) },
+                    onNavigateToSettings = { section ->
+                        navigateTopLevel(Screen.Settings.createRoute(initialSection = section))
+                    },
+                    onSwitchProfile = {
+                        onSwitchProfile()
+                        navController.navigateToProfileSelection()
+                    },
+                    onBack = { navigateHome() },
+                    fiptvMyFilms = true
+                )
+            }
+        }
+
         // TV screen
         composable(
             route = Screen.Tv.route,

@@ -263,6 +263,7 @@ export function AppShell() {
           <>
             {section === "search" && <ScreenBoundary screen="search"><SearchScreen /></ScreenBoundary>}
             {section === "watchlist" && <ScreenBoundary screen="library"><WatchlistScreen /></ScreenBoundary>}
+            {section === "myfilms" && <ScreenBoundary screen="library"><WatchlistScreen key="myfilms" myFilms /></ScreenBoundary>}
             {section === "tv" && !kidsProfile && <ScreenBoundary screen="tv"><LiveTvScreen /></ScreenBoundary>}
             {section === "vod" && !kidsProfile && <ScreenBoundary screen="vod"><ProviderVodScreen /></ScreenBoundary>}
             {section === "youtube" && !kidsProfile && <ScreenBoundary screen="youtube"><YouTubeScreen /></ScreenBoundary>}

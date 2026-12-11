@@ -41,7 +41,7 @@ function itemKey(item: MediaItem): string {
     : `${item.mediaType}:${item.id}`;
 }
 
-export function WatchlistScreen() {
+export function WatchlistScreen({ myFilms = false }: { myFilms?: boolean } = {}) {
   const translateUi = useTranslation();
   const {
     watchlist, traktConnected, simklConnected, mdblistConnected, openDetails,
@@ -58,7 +58,7 @@ export function WatchlistScreen() {
   );
 
   const viewScope = `${auth?.userId ?? "local"}:${activeProfile?.id ?? "default"}`;
-  const saved = savedViews.get(viewScope);
+  const saved = myFilms ? undefined : savedViews.get(viewScope);
   const [section, setSection] = useState<LibraryView["section"]>(saved?.section ?? "watchlists");
   const [openedList, setOpenedList] = useState<string | null>(saved?.openedList ?? null);
   const [showFilters, setShowFilters] = useState(false);
@@ -81,7 +81,7 @@ export function WatchlistScreen() {
   const [libraryError, setLibraryError] = useState(false);
   const latestView = useRef<LibraryView>({ section, openedList, tab, trackerTab, trackerSource, selectedLibrary, sort, filter, search });
   latestView.current = { section, openedList, tab, trackerTab, trackerSource, selectedLibrary, sort, filter, search };
-  useEffect(() => () => { savedViews.set(viewScope, latestView.current); if(savedViews.size > 12) savedViews.delete(savedViews.keys().next().value!); }, [viewScope]);
+  useEffect(() => () => { if (myFilms) return; savedViews.set(viewScope, latestView.current); if(savedViews.size > 12) savedViews.delete(savedViews.keys().next().value!); }, [viewScope]);
   const requestRef = useRef(0);
   const librariesRequest = useRef(0);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -247,6 +247,10 @@ export function WatchlistScreen() {
     if(value === "libraries") { setTab(providerTypes[0] ?? "watchlist"); if(libraries[0]) selectSource(libraries[0].value); }
     else { setTab("watchlist"); setWatchlistSource("watchlist"); }
   };
+  // fIPTV: Reiter „Meine Filme“ – direkt die erste Heimserver-Bibliothek zeigen
+  useEffect(() => {
+    if (myFilms && libraries.length && (section !== "libraries" || !libraries.some((entry) => entry.value === selectedLibrary))) changeSection("libraries");
+  }, [myFilms, libraries.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { if(tab === "watchlist") setRetry((value) => value + 1); else void loadLibrary(true); };
   // Empty states open the exact Settings section (lib/sourceSetup), not Settings' first page.
   const connectServer = () => { requestSourceSettings("homeserver"); navigate("settings"); };

@@ -8,6 +8,7 @@ const SECTION_LABELS: Record<NavSection, string> = {
   vod: "VOD",
   mediathek: "Mediathek",
   youtube: "YouTube",
+  myfilms: "Meine Filme",
   sport: "Sport",
   addons: "Addons",
   settings: "Settings"

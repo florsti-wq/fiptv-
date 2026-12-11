@@ -69,6 +69,15 @@ object FiptvIcons {
         }
     }
 
+    /** fIPTV: eigener Medienserver (Meine Filme) – zwei Server-Einschübe */
+    val MyServer: ImageVector by lazy {
+        icon("MyServer") {
+        stroked("M5.0,4.0h14.0a2.0,2.0 0 0 1 2.0,2.0v3.0a2.0,2.0 0 0 1 -2.0,2.0h-14.0a2.0,2.0 0 0 1 -2.0,-2.0v-3.0a2.0,2.0 0 0 1 2.0,-2.0Z")
+        stroked("M5.0,13.0h14.0a2.0,2.0 0 0 1 2.0,2.0v3.0a2.0,2.0 0 0 1 -2.0,2.0h-14.0a2.0,2.0 0 0 1 -2.0,-2.0v-3.0a2.0,2.0 0 0 1 2.0,-2.0Z")
+        stroked("M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6")
+        }
+    }
+
     val Trophy: ImageVector by lazy {
         icon("Trophy") {
         stroked("M8 4h8v5a4 4 0 0 1-8 0z")

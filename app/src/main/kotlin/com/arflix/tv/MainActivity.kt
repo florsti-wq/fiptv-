@@ -1013,7 +1013,7 @@ fun ArflixApp(
     val mainScreenBottomBarOffsets = remember { mutableMapOf<String, Float>() }
     val currentMainRoute = remember(currentRoute) {
         when (currentRoute?.substringBefore('?')) {
-            Screen.Home.route, Screen.Search.route, Screen.Watchlist.route, "tv", "settings", com.arflix.tv.navigation.FiptvNav.MEDIATHEK, com.arflix.tv.navigation.FiptvNav.VOD, com.arflix.tv.navigation.FiptvNav.YOUTUBE, com.arflix.tv.navigation.FiptvNav.SPORT ->
+            Screen.Home.route, Screen.Search.route, Screen.Watchlist.route, "tv", "settings", com.arflix.tv.navigation.FiptvNav.MEDIATHEK, com.arflix.tv.navigation.FiptvNav.VOD, com.arflix.tv.navigation.FiptvNav.YOUTUBE, com.arflix.tv.navigation.FiptvNav.SPORT, com.arflix.tv.navigation.FiptvNav.MYFILMS ->
                 currentRoute.substringBefore('?')
             else -> null
         }

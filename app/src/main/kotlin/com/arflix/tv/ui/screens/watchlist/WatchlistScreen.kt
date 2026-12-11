@@ -118,7 +118,9 @@ fun WatchlistScreen(
     onCalendarSelectSource: (String) -> Unit = {},
     onCalendarRefresh: () -> Unit = {},
     calendarViewModel: ReleaseCalendarViewModel? = null,
-    onCalendarOpenRelease: ((com.arflix.tv.data.model.CalendarRelease) -> Unit)? = null
+    onCalendarOpenRelease: ((com.arflix.tv.data.model.CalendarRelease) -> Unit)? = null,
+    // fIPTV: Reiter „Meine Filme“ – öffnet direkt die Heimserver-Bibliotheken
+    fiptvMyFilms: Boolean = false
 ) {
     val rawState by viewModel.uiState.collectAsStateWithLifecycle()
     val rawServers by viewModel.libraryState.collectAsStateWithLifecycle()
@@ -132,7 +134,7 @@ fun WatchlistScreen(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val poster = rememberCardLayoutMode() == CardLayoutMode.POSTER
     val scrollScope = rememberCoroutineScope()
-    var section by rememberSaveable { mutableStateOf(LibrarySection.WATCHLISTS) }
+    var section by rememberSaveable { mutableStateOf(if (fiptvMyFilms) LibrarySection.SERVERS else LibrarySection.WATCHLISTS) }
     val calendarMode = section == LibrarySection.CALENDAR
     val calendarTab = remember { FocusRequester() }
     var openedList by rememberSaveable { mutableStateOf<String?>(null) }
@@ -285,7 +287,7 @@ fun WatchlistScreen(
                             Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> {
                                 when(topBarFocusedItem(topIndex, currentProfile != null)) {
                                     SidebarItem.HOME -> onNavigateToHome(); SidebarItem.SEARCH -> onNavigateToSearch()
-                                    SidebarItem.TV -> onNavigateToTv(); SidebarItem.VOD -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.VOD); SidebarItem.MEDIATHEK -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.MEDIATHEK); SidebarItem.YOUTUBE -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.YOUTUBE); SidebarItem.SPORT -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.SPORT); SidebarItem.SETTINGS -> onNavigateToSettings(null)
+                                    SidebarItem.TV -> onNavigateToTv(); SidebarItem.VOD -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.VOD); SidebarItem.MEDIATHEK -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.MEDIATHEK); SidebarItem.YOUTUBE -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.YOUTUBE); SidebarItem.MYFILMS -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.MYFILMS); SidebarItem.SPORT -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.SPORT); SidebarItem.SETTINGS -> onNavigateToSettings(null)
                                     SidebarItem.WATCHLIST -> firstTab.requestFocus(); null -> onSwitchProfile()
                                 }; true
                             }
@@ -294,7 +296,7 @@ fun WatchlistScreen(
                     }.focusable()) {
                     // fIPTV: Menü-Taste öffnet das Menü links
                     androidx.compose.runtime.LaunchedEffect(Unit) { com.arflix.tv.ui.components.FiptvTvRail.enterRequests.collect { runCatching { topFocus.requestFocus() } } }
-                    AppTopBar(SidebarItem.WATCHLIST, topFocused, topIndex, profile = currentProfile)
+                    AppTopBar(if (fiptvMyFilms) SidebarItem.MYFILMS else SidebarItem.WATCHLIST, topFocused, topIndex, profile = currentProfile)
                 }
             }
         Column(Modifier.fillMaxSize().padding(top = if (touch) 0.dp else LibraryTabsTopInset)

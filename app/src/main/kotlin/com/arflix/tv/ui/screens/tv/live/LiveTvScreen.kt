@@ -4628,13 +4628,13 @@ fun LiveTvScreen(
                                         if (hasProfile && topBarFocusIndex == 0) {
                                             onSwitchProfile()
                                         } else {
-                                            when (topBarFocusedItem(topBarFocusIndex, hasProfile)) {
+                                            when (val fiptvTopItem = topBarFocusedItem(topBarFocusIndex, hasProfile)) {
                                                 SidebarItem.SEARCH -> onNavigateToSearch()
                                                 SidebarItem.HOME -> onNavigateToHome()
                                                 SidebarItem.WATCHLIST -> onNavigateToWatchlist()
                                                 SidebarItem.TV -> Unit
-                                                SidebarItem.VOD -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.VOD); SidebarItem.MEDIATHEK -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.MEDIATHEK); SidebarItem.YOUTUBE -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.YOUTUBE); SidebarItem.SPORT -> com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.SPORT); SidebarItem.SETTINGS -> onNavigateToSettings()
-                                                null -> Unit
+                                                SidebarItem.SETTINGS -> onNavigateToSettings()
+                                                else -> com.arflix.tv.navigation.FiptvNav.openItem(fiptvTopItem)
                                             }
                                         }
                                         true

@@ -1,6 +1,6 @@
 export type MediaType = "movie" | "tv";
 
-export type NavSection = "home" | "tv" | "vod" | "mediathek" | "youtube" | "sport" | "search" | "watchlist" | "addons" | "settings";
+export type NavSection = "home" | "tv" | "vod" | "mediathek" | "youtube" | "myfilms" | "sport" | "search" | "watchlist" | "addons" | "settings";
 
 export interface MediaItem {
   id: number;

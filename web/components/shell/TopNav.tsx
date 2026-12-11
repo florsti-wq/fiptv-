@@ -7,7 +7,7 @@ import { icon } from "@/components/fiptv/FiptvIcon";
 
 // fIPTV: eigene Linien-Icons wie am Fire TV
 const Home = icon("Home"), Search = icon("Search"), Bookmark = icon("Bookmark"), Tv = icon("LiveTv"), Clapperboard = icon("Film");
-const Library = icon("Mediathek"), MonitorPlay = icon("VideoScreen"), Trophy = icon("Trophy"), Settings = icon("Settings");
+const MyServer = icon("MyServer"), Library = icon("Mediathek"), MonitorPlay = icon("VideoScreen"), Trophy = icon("Trophy"), Settings = icon("Settings");
 import { useEffect, useRef, useState } from "react";
 import { useAppPick } from "@/lib/store";
 import { kidsLevelOf } from "@/lib/kids";
@@ -26,6 +26,8 @@ const nav = [
   { id: "tv", label: "TV", icon: Tv },
   // fIPTV: Filme und Serien des IPTV-Anbieters
   { id: "vod", label: "VOD", icon: Clapperboard },
+  // fIPTV: eigene Filme vom Heimserver (Jellyfin/Plex/Emby)
+  { id: "myfilms", label: "Meine Filme", icon: MyServer },
   // fIPTV: ARD, ZDF & Co. im Netflix-Stil
   { id: "mediathek", label: "Mediathek", icon: Library },
   // fIPTV: gleiche Kanäle und Teams wie am Fire TV

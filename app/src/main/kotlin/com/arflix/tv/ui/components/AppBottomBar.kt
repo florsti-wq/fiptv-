@@ -193,6 +193,7 @@ internal fun shouldShowBottomBar(
         route == "tv" -> true
         route == com.arflix.tv.navigation.FiptvNav.MEDIATHEK -> true
         route == com.arflix.tv.navigation.FiptvNav.VOD -> true
+        route == com.arflix.tv.navigation.FiptvNav.MYFILMS -> true
         route == com.arflix.tv.navigation.FiptvNav.YOUTUBE -> true
         route == com.arflix.tv.navigation.FiptvNav.SPORT -> true
         route == "settings" -> true
@@ -213,6 +214,7 @@ val bottomBarItems = listOf(
     BottomBarItem(R.string.topbar_tv, com.arflix.tv.fiptv.FiptvIcons.LiveTv, "tv"),
     // fIPTV
     BottomBarItem(R.string.fiptv_nav_vod, com.arflix.tv.fiptv.FiptvIcons.Film, com.arflix.tv.navigation.FiptvNav.VOD),
+    BottomBarItem(R.string.fiptv_nav_myfilms, com.arflix.tv.fiptv.FiptvIcons.MyServer, com.arflix.tv.navigation.FiptvNav.MYFILMS),
     BottomBarItem(R.string.fiptv_nav_sport, com.arflix.tv.fiptv.FiptvIcons.Trophy, com.arflix.tv.navigation.FiptvNav.SPORT),
     BottomBarItem(R.string.fiptv_nav_mediathek, com.arflix.tv.fiptv.FiptvIcons.Mediathek, com.arflix.tv.navigation.FiptvNav.MEDIATHEK),
     BottomBarItem(R.string.fiptv_nav_youtube, com.arflix.tv.fiptv.FiptvIcons.VideoScreen, com.arflix.tv.navigation.FiptvNav.YOUTUBE),

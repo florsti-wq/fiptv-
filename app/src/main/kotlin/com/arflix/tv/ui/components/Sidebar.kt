@@ -68,6 +68,8 @@ enum class SidebarItem(val icon: ImageVector, @StringRes val labelRes: Int) {
     TV(com.arflix.tv.fiptv.FiptvIcons.LiveTv, R.string.tv_shows),
     // fIPTV: Filme und Serien des IPTV-Anbieters (getrennt von TMDB/Addons)
     VOD(com.arflix.tv.fiptv.FiptvIcons.Film, R.string.fiptv_nav_vod),
+    // fIPTV: eigene Filme vom Heimserver (Jellyfin/Plex/Emby)
+    MYFILMS(com.arflix.tv.fiptv.FiptvIcons.MyServer, R.string.fiptv_nav_myfilms),
     // fIPTV: Sport (Bundesliga, Champions League, Sports-Hub)
     SPORT(com.arflix.tv.fiptv.FiptvIcons.Trophy, R.string.fiptv_nav_sport),
     // fIPTV: Mediatheken der öffentlich-rechtlichen Sender
