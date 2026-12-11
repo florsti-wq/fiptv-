@@ -89,6 +89,8 @@ function startServer(config) {
       HOSTNAME: "127.0.0.1",
       TMDB_API_KEY: config.tmdbKey || "",
       FIPTV_HOME_PROXY: "true",
+      // Heimserver (Jellyfin/Plex/Emby) im eigenen Netz erlauben – der Server hört nur auf diesem PC bzw. hinter dem Zugangscode
+      ALLOW_PRIVATE_PROXY: "true",
       ALLOW_NETLIFY_MEDIA_PROXY: "true",
       NETLIFY_BACKEND_URL: BACKEND,
       FIPTV_YT_CLIENT_ID: YT_OAUTH.id,
