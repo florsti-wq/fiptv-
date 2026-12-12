@@ -20,20 +20,26 @@ object FiptvStartLive {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         enabled = p.getBoolean("enabled", false)
         lastChannelId = p.getString("last", null)
-        view = p.getInt("view", 0).let { if (it in VIEWS.indices) it else 0 }
+        // Neu (Dez. 2026): 0 = TV-Startseite. Ältere Wahl (Schlüssel „view“: 0 zuletzt, 1 alle, 2 Favoriten) übernehmen.
+        view = if (p.contains("view2")) p.getInt("view2", 0).let { if (it in VIEWS.indices) it else 0 }
+        else when (p.getInt("view", 0)) { 1 -> 2; 2 -> 3; else -> 0 }
     }
 
-    /** fIPTV (wie mtivi): womit Live TV beginnt – 0 zuletzt, 1 Alle Sender, 2 Favoriten (Sport: eigener Sports-Hub) */
-    val VIEWS = listOf("Wie zuletzt", "Alle Sender", "Favoriten")
+    /** fIPTV: womit Live TV beginnt – 0 Startseite (wie Haven), 1 zuletzt, 2 Alle Sender, 3 Favoriten */
+    val VIEWS = listOf("Startseite", "Wie zuletzt", "Alle Sender", "Favoriten")
     var view by mutableStateOf(0)
         private set
     fun cycleView() {
         view = (view + 1) % VIEWS.size
-        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("view", view)?.apply()
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putInt("view2", view)?.apply()
     }
     fun viewLabel() = VIEWS[view]
     /** Kategorie beim Öffnen von Live TV (null = wie zuletzt) */
-    fun startCategory(): String? = when (view) { 1 -> "all"; 2 -> "fav"; else -> null }
+    fun startCategory(): String? = oneShotCategory?.also { oneShotCategory = null } ?: when (view) { 2 -> "all"; 3 -> "fav"; else -> null }
+    /** TV-Startseite zeigen? */
+    val startPage: Boolean get() = view == 0
+    /** Von der Startseite gewählte Kategorie (einmalig) */
+    var oneShotCategory: String? = null
     val startInSports: Boolean get() = false
 
     fun toggle() {

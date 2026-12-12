@@ -600,6 +600,20 @@ fun AppNavigation(
                     LaunchedEffect(Unit) { navigateHome() }
                     return@NavigationRailScreen
                 }
+                // fIPTV: TV-Startseite (wie Haven) vor Programmführer und Senderliste
+                val fiptvFromStart = initialChannelId == null && initialStreamUrl == null && com.arflix.tv.fiptv.FiptvStartLive.startPage
+                var fiptvShowStart by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(fiptvFromStart) }
+                if (fiptvShowStart) {
+                    com.arflix.tv.ui.screens.tv.live.FiptvTvStartScreen(
+                        onTune = { channelId -> navController.navigate(Screen.Tv.createRoute(channelId)) },
+                        onOpenGuide = { category ->
+                            com.arflix.tv.fiptv.FiptvStartLive.oneShotCategory = category
+                            fiptvShowStart = false
+                        },
+                        onBack = { navigateHome() },
+                    )
+                    return@NavigationRailScreen
+                }
                 LiveTvScreen(
                     currentProfile = currentProfile,
                     initialChannelId = initialChannelId,
@@ -618,7 +632,7 @@ fun AppNavigation(
                         onSwitchProfile()
                         navController.navigateToProfileSelection()
                     },
-                    onBack = { navController.popBackStack() }
+                    onBack = { if (fiptvFromStart) fiptvShowStart = true else navController.popBackStack() }
                 )
             }
         }
