@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import java.text.Normalizer
@@ -64,9 +65,18 @@ private object VodIndex {
     var client: XtreamVodClient? = null
 }
 
-fun normalizeForSearch(s: String): String =
-    Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        .replace("ß", "ss").replace(Regex("[^a-z0-9]+"), " ").trim()
+private val MARKS = Regex("\\p{M}+")
+private val NON_ALNUM = Regex("[^a-z0-9]+")
+// fIPTV: Ergebnis merken – Sendernamen und Titel werden sonst bei jedem Buchstaben neu umgewandelt
+private val normCache = android.util.LruCache<String, String>(30_000)
+
+fun normalizeForSearch(s: String): String {
+    normCache.get(s)?.let { return it }
+    val n = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
+        .replace("ß", "ss").replace(NON_ALNUM, " ").trim()
+    normCache.put(s, n)
+    return n
+}
 
 @HiltViewModel
 class FiptvSearchViewModel @Inject constructor(
@@ -108,18 +118,20 @@ class FiptvSearchViewModel @Inject constructor(
         return words.all { n.contains(it) }
     }
 
-    private suspend fun searchLive(query: String) {
+    // fIPTV: läuft im Hintergrund (vorher auf dem Bedien-Thread → Tastatur hing, App wurde beendet)
+    private suspend fun searchLive(query: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         val words = normalizeForSearch(query).split(' ').filter { it.isNotBlank() }
         try {
             val snapshot = iptvRepository.getCachedSnapshotOrNull()
             if (snapshot == null) {
                 _state.update { it.copy(epg = Section(emptyList(), "TV-Programm noch nicht geladen – einmal Live-TV öffnen"), channels = Section(emptyList())) }
-                return
+                return@withContext
             }
             val now = System.currentTimeMillis()
             val byId = snapshot.channels.associateBy { it.id }
             val hits = mutableListOf<EpgHit>()
             for ((id, nn) in snapshot.nowNext) {
+                ensureActive()
                 val ch = byId[id] ?: continue
                 val programs = buildList {
                     nn.now?.let(::add); nn.next?.let(::add); nn.later?.let(::add); addAll(nn.upcoming)
@@ -156,7 +168,12 @@ class FiptvSearchViewModel @Inject constructor(
             }
             val c = files.client; val movieFile = files.movies; val seriesFile = files.series
             VodIndex.client = c
-            val accept: (String) -> Boolean = { matches(it, words) }
+            // Abbrechen, sobald weitergetippt wird (sonst liefen mehrere Durchläufe gleichzeitig)
+            val job = kotlin.coroutines.coroutineContext[Job]
+            val accept: (String) -> Boolean = {
+                if (job?.isActive == false) throw kotlinx.coroutines.CancellationException()
+                matches(it, words)
+            }
             val movies = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { c.scan(movieFile, false, accept, 400).first }.getOrDefault(emptyList())
             }.sortedByDescending { it.added }.take(60)

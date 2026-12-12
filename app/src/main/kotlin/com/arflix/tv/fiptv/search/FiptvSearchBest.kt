@@ -58,11 +58,15 @@ internal sealed class BestHit(val score: Int) {
 private val PREFIX = Regex("""^\s*(\|?[A-Z]{2,4}\|?\s*[:|\-–]\s*)+""")
 private val TAGS = Regex("""\b(uhd|fhd|hd|sd|4k|hevc|h265|raw|multi|ger|de|deu|german)\b""", RegexOption.IGNORE_CASE)
 
+private val YEAR = Regex("""\(\d{4}\)""")
+private val MN = Regex("""\p{Mn}+""")
+private val NON_ALNUM = Regex("""[^a-z0-9]+""")
+
 private fun norm(text: String): String {
     val noPrefix = PREFIX.replace(text, "")
-    val noYear = noPrefix.replace(Regex("""\(\d{4}\)"""), " ").replace(TAGS, " ")
-    val ascii = Normalizer.normalize(noYear.lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{Mn}+"""), "")
-    return ascii.replace(Regex("""[^a-z0-9]+"""), " ").trim()
+    val noYear = noPrefix.replace(YEAR, " ").replace(TAGS, " ")
+    val ascii = Normalizer.normalize(noYear.lowercase(), Normalizer.Form.NFD).replace(MN, "")
+    return ascii.replace(NON_ALNUM, " ").trim()
 }
 
 /** 100 genau, 85 beginnt so, 70 ganzes Wort darin, sonst 0 */

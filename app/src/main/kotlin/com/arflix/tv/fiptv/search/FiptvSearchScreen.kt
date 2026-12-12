@@ -79,6 +79,10 @@ fun FiptvSearchScreen(
     viewModel: FiptvSearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    // fIPTV: bester Treffer nur neu berechnen, wenn neue Ergebnisse da sind (nicht bei jedem Buchstaben)
+    val fiptvBest = androidx.compose.runtime.remember(state.catalog, state.channels, state.epg, state.movies, state.series, state.mediathek, state.youtube) {
+        bestHit(state)
+    }
     val context = LocalContext.current
     val reminderKeys by FiptvReminders.keys.collectAsState()
     val fieldFocus = remember { FocusRequester() }
@@ -156,7 +160,7 @@ fun FiptvSearchScreen(
         }
 
         // fIPTV (Idee aus Haven): bester Treffer groß oben
-        bestHit(state)?.let { best ->
+        fiptvBest?.let { best ->
             item(key = "best") {
                 BestHitCard(best) {
                     when (best) {
