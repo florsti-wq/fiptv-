@@ -2379,8 +2379,8 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
     }
 
     // fIPTV: Intro überspringen, das dazulernt
-    val fiptvIntroKey = remember(mediaType, mediaId) { com.arflix.tv.fiptv.player.FiptvIntroLearn.key(mediaType, mediaId) }
-    com.arflix.tv.fiptv.player.FiptvIntroLearnEffect(fiptvIntroKey, "$mediaId:$seasonNumber:$episodeNumber", currentPosition, isPlaying,
+    val fiptvIntroKey = remember(args.mediaType, args.mediaId) { com.arflix.tv.fiptv.player.FiptvIntroLearn.key(args.mediaType, args.mediaId) }
+    com.arflix.tv.fiptv.player.FiptvIntroLearnEffect(fiptvIntroKey, "${args.mediaId}:${args.seasonNumber}:${args.episodeNumber}", currentPosition, isPlaying,
         seekInteraction.browsing, uiState.skipIntervals) { playerEngine.seekTo(it) }
     // Auto-skip intro & outro enforcement
     LaunchedEffect(currentPosition, uiState.activeSkipInterval, uiState.autoSkipIntro, uiState.autoSkipOutro, uiState.skipIntervalDismissed) {
