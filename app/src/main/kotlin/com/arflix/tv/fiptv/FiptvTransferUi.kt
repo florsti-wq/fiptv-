@@ -42,8 +42,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 
-private val Accent = Color(0xFF5CE1E6)
-private val Panel = Color(0xFF17181C)
+private val Accent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6))
+private val Panel: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF17181C))
 private val Muted = Color(0xFFA0A0A8)
 
 @Composable

@@ -1009,6 +1009,7 @@ fun AppNavigation(
         onDispose { navController.removeOnDestinationChangedListener(l) }
     }
     com.arflix.tv.fiptv.FiptvTitleWordsDialog()
+    com.arflix.tv.fiptv.FiptvThemePickerDialog()
     com.arflix.tv.fiptv.FiptvDlnaDialog()
     com.arflix.tv.fiptv.FiptvTrailerMixHost(onOpenDetails = { type, id -> navController.navigate(Screen.Details.createRoute(type, id)) })
 

@@ -203,22 +203,25 @@ internal fun shouldShowBottomBar(
 
 data class BottomBarItem(
     @StringRes val labelRes: Int,
-    val icon: ImageVector,
+    private val iconOf: () -> ImageVector,
     val route: String
-)
+) {
+    // fIPTV: Symbol je nach Symbolstil
+    val icon: ImageVector get() = iconOf()
+}
 
 val bottomBarItems = listOf(
-    BottomBarItem(R.string.home, com.arflix.tv.fiptv.FiptvIcons.Home, "home"),
-    BottomBarItem(R.string.search, com.arflix.tv.fiptv.FiptvIcons.Search, "search"),
-    BottomBarItem(R.string.nav_library, com.arflix.tv.fiptv.FiptvIcons.Bookmark, "watchlist"),
-    BottomBarItem(R.string.topbar_tv, com.arflix.tv.fiptv.FiptvIcons.LiveTv, "tv"),
+    BottomBarItem(R.string.home, { com.arflix.tv.fiptv.FiptvIcons.Home }, "home"),
+    BottomBarItem(R.string.search, { com.arflix.tv.fiptv.FiptvIcons.Search }, "search"),
+    BottomBarItem(R.string.nav_library, { com.arflix.tv.fiptv.FiptvIcons.Bookmark }, "watchlist"),
+    BottomBarItem(R.string.topbar_tv, { com.arflix.tv.fiptv.FiptvIcons.LiveTv }, "tv"),
     // fIPTV
-    BottomBarItem(R.string.fiptv_nav_vod, com.arflix.tv.fiptv.FiptvIcons.Film, com.arflix.tv.navigation.FiptvNav.VOD),
-    BottomBarItem(R.string.fiptv_nav_myfilms, com.arflix.tv.fiptv.FiptvIcons.MyServer, com.arflix.tv.navigation.FiptvNav.MYFILMS),
-    BottomBarItem(R.string.fiptv_nav_sport, com.arflix.tv.fiptv.FiptvIcons.Trophy, com.arflix.tv.navigation.FiptvNav.SPORT),
-    BottomBarItem(R.string.fiptv_nav_mediathek, com.arflix.tv.fiptv.FiptvIcons.Mediathek, com.arflix.tv.navigation.FiptvNav.MEDIATHEK),
-    BottomBarItem(R.string.fiptv_nav_youtube, com.arflix.tv.fiptv.FiptvIcons.VideoScreen, com.arflix.tv.navigation.FiptvNav.YOUTUBE),
-    BottomBarItem(R.string.settings, com.arflix.tv.fiptv.FiptvIcons.Settings, "settings")
+    BottomBarItem(R.string.fiptv_nav_vod, { com.arflix.tv.fiptv.FiptvIcons.Film }, com.arflix.tv.navigation.FiptvNav.VOD),
+    BottomBarItem(R.string.fiptv_nav_myfilms, { com.arflix.tv.fiptv.FiptvIcons.MyServer }, com.arflix.tv.navigation.FiptvNav.MYFILMS),
+    BottomBarItem(R.string.fiptv_nav_sport, { com.arflix.tv.fiptv.FiptvIcons.Trophy }, com.arflix.tv.navigation.FiptvNav.SPORT),
+    BottomBarItem(R.string.fiptv_nav_mediathek, { com.arflix.tv.fiptv.FiptvIcons.Mediathek }, com.arflix.tv.navigation.FiptvNav.MEDIATHEK),
+    BottomBarItem(R.string.fiptv_nav_youtube, { com.arflix.tv.fiptv.FiptvIcons.VideoScreen }, com.arflix.tv.navigation.FiptvNav.YOUTUBE),
+    BottomBarItem(R.string.settings, { com.arflix.tv.fiptv.FiptvIcons.Settings }, "settings")
 )
 
 /** Bottom clearance applied inside scrolling content rather than to its viewport. */
@@ -369,7 +372,7 @@ private fun BottomBarItemButton(
         Icon(
             imageVector = item.icon,
             contentDescription = label,
-            tint = iconColor,
+            tint = com.arflix.tv.fiptv.FiptvIcons.tint(item.icon, iconColor),
             modifier = Modifier.size(spec.iconSizeDp.dp)
         )
     }

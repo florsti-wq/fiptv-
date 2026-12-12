@@ -124,7 +124,7 @@ class FiptvLocalPlayerActivity : ComponentActivity() {
                         )
                         if (duration > 0) {
                             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF333333))) {
-                                Box(Modifier.fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f)).height(4.dp).background(Color(0xFF5CE1E6)))
+                                Box(Modifier.fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f)).height(4.dp).background(com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6))))
                             }
                         }
                         Text("OK: Pause · ◀ ▶ 10 s · ▲ ▼ 1 min · Menü-Taste: Ton · Zurück: schließen", color = Color(0xFF888888), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))

@@ -184,8 +184,8 @@ fun FiptvLanOverlay() {
         Column(
             modifier = Modifier
                 .width(560.dp)
-                .background(Color(0xFF17181C), RoundedCornerShape(14.dp))
-                .border(1.dp, Color(0xFF5CE1E6).copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                .background(com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF17181C)), RoundedCornerShape(14.dp))
+                .border(1.dp, com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6)).copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -203,7 +203,7 @@ fun FiptvLanOverlay() {
             Text(st.url, color = Color(0xFFDDDDDD), fontSize = 15.sp, textAlign = TextAlign.Center)
             st.message?.let {
                 Spacer(Modifier.height(10.dp))
-                Text(it, color = Color(0xFF5CE1E6), fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text(it, color = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6)), fontSize = 15.sp, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(16.dp))
             val interaction = remember { MutableInteractionSource() }
@@ -215,7 +215,7 @@ fun FiptvLanOverlay() {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .focusRequester(focus)
-                    .background(if (focused) Color(0xFF5CE1E6) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                    .background(if (focused) com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6)) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                     .clickable(interactionSource = interaction, indication = null) { FiptvLan.stop() }
                     .padding(horizontal = 36.dp, vertical = 12.dp),
             )

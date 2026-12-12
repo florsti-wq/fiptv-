@@ -93,7 +93,9 @@ fun ArvioTvTheme(
     content: @Composable () -> Unit
 ) {
     val backgroundDark = if (oledBlackBackground) Color.Black else BackgroundDark
-    val accentColor = accentColorName?.let { accentColorFromName(it) }
+    // fIPTV: ohne eigene Akzentfarbe nimmt die App die des Themes (Neon: wie bisher keine)
+    val accentColor = accentColorName?.takeIf { it != "White" || com.arflix.tv.fiptv.FiptvTheme.isDefault }?.let { accentColorFromName(it) }
+        ?: com.arflix.tv.fiptv.FiptvTheme.current.takeIf { !com.arflix.tv.fiptv.FiptvTheme.isDefault }?.accent
     val colorScheme = darkColorScheme(
         primary = ArcticWhite,
         onPrimary = ArcticBlack,

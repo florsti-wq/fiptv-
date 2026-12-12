@@ -54,9 +54,9 @@ import com.arflix.tv.fiptv.ResumeRow
 import com.arflix.tv.util.LocalDeviceType
 
 private val Bg: Color get() = com.arflix.tv.ui.theme.BackgroundDark
-private val Panel = Color(0xFF14161C)
+private val Panel: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF14161C))
 private val Muted = Color(0xFFA0A6B4)
-private val Accent = Color(0xFF4F7CFF)
+private val Accent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF4F7CFF))
 
 /**
  * fIPTV: Filme und Serien des IPTV-Anbieters, getrennt von TMDB/Addons.
@@ -286,7 +286,7 @@ private fun EpisodesPanel(
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Panel,
                             contentColor = Color.White,
-                            focusedContainerColor = Color(0xFF232838),
+                            focusedContainerColor = com.arflix.tv.fiptv.FiptvTheme.panelHiOr(Color(0xFF232838)),
                             focusedContentColor = Color.White,
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),

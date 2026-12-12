@@ -52,7 +52,7 @@ object FiptvSpace {
         private set
 
     private val sessionRandom = Random.nextInt(3)
-    val activePalette: Int get() = if (palette == 3) sessionRandom else palette
+    val activePalette: Int get() = FiptvTheme.current.galaxy ?: if (palette == 3) sessionRandom else palette
 
     val paletteNames = listOf("Magenta und Türkis", "Feuer und Eis", "Smaragd und Violett", "Bei jedem Start anders")
 
@@ -83,6 +83,11 @@ object FiptvSpace {
         listOf(floatArrayOf(295f, .40f, .45f), floatArrayOf(190f, .45f, .42f), floatArrayOf(255f, .35f, .40f)),
         listOf(floatArrayOf(20f, .45f, .45f), floatArrayOf(205f, .45f, .45f), floatArrayOf(35f, .40f, .45f)),
         listOf(floatArrayOf(155f, .35f, .38f), floatArrayOf(275f, .40f, .45f), floatArrayOf(195f, .40f, .42f)),
+        // fIPTV-Themes: Abendrot, OLED-Schwarz, Klassisch, Ozean
+        listOf(floatArrayOf(325f, .50f, .45f), floatArrayOf(280f, .42f, .42f), floatArrayOf(15f, .45f, .45f)),
+        listOf(floatArrayOf(220f, .08f, .32f), floatArrayOf(240f, .06f, .26f), floatArrayOf(200f, .06f, .28f)),
+        listOf(floatArrayOf(0f, .55f, .38f), floatArrayOf(350f, .40f, .30f), floatArrayOf(20f, .35f, .32f)),
+        listOf(floatArrayOf(205f, .55f, .42f), floatArrayOf(220f, .50f, .38f), floatArrayOf(185f, .45f, .40f)),
     )
 }
 

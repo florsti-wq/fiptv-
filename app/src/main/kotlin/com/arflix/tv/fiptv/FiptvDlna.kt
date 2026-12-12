@@ -123,7 +123,7 @@ fun FiptvDlnaDialog() {
         status = if (devices.isNullOrEmpty()) "Kein DLNA-Fernseher gefunden. Fernseher an und im selben WLAN? Bei manchen Geräten muss „DLNA“/„Medien teilen“ eingeschaltet sein." else "Fernseher wählen:"
     }
     Dialog(onDismissRequest = { FiptvDlna.request = null }) {
-        Column(Modifier.width(520.dp).background(Color(0xFF15171E), RoundedCornerShape(16.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(520.dp).background(com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF15171E)), RoundedCornerShape(16.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             androidx.tv.material3.Text("Auf Fernseher streamen (DLNA)", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             androidx.tv.material3.Text(req.second, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
             androidx.tv.material3.Text(status, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)

@@ -65,9 +65,9 @@ import java.util.Date
 import java.util.Locale
 
 private val Bg: Color get() = com.arflix.tv.ui.theme.BackgroundDark
-private val Panel = Color(0xFF14161C)
+private val Panel: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF14161C))
 private val Muted = Color(0xFFB3B8C4)
-private val Accent = Color(0xFFE50914)
+private val Accent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFFE50914))
 private val dateFormat = SimpleDateFormat("EE, dd.MM.", Locale.GERMANY)
 private val dateTimeFormat = SimpleDateFormat("EEEE, dd.MM.yyyy · HH:mm", Locale.GERMANY)
 

@@ -77,11 +77,20 @@ object FiptvBackground {
     val isCustom: Boolean get() = color != DEFAULT
 }
 
-val BackgroundDark: Color get() = FiptvBackground.color        // Standard #08090A
+// fIPTV: Theme (außer Neon) bestimmt Hintergrund und Flächen; bei Neon wie bisher (Hintergrundfarbe pro Profil)
+val BackgroundDark: Color get() = if (com.arflix.tv.fiptv.FiptvTheme.isDefault) FiptvBackground.color else com.arflix.tv.fiptv.FiptvTheme.current.bg
 val BackgroundCard: Color                                      // Slightly elevated
-    get() = if (FiptvBackground.isCustom) lerp(FiptvBackground.color, Color.White, 0.035f) else Color(0xFF0D0D0D)
+    get() = when {
+        !com.arflix.tv.fiptv.FiptvTheme.isDefault -> lerp(com.arflix.tv.fiptv.FiptvTheme.current.bg, com.arflix.tv.fiptv.FiptvTheme.current.panel, 0.5f)
+        FiptvBackground.isCustom -> lerp(FiptvBackground.color, Color.White, 0.035f)
+        else -> Color(0xFF0D0D0D)
+    }
 val BackgroundElevated: Color                                  // Elevated surfaces
-    get() = if (FiptvBackground.isCustom) lerp(FiptvBackground.color, Color.White, 0.09f) else Color(0xFF1A1A1A)
+    get() = when {
+        !com.arflix.tv.fiptv.FiptvTheme.isDefault -> com.arflix.tv.fiptv.FiptvTheme.current.panelHi
+        FiptvBackground.isCustom -> lerp(FiptvBackground.color, Color.White, 0.09f)
+        else -> Color(0xFF1A1A1A)
+    }
 val BackgroundOverlay: Color get() = BackgroundDark.copy(alpha = 0.90f)
 val BackgroundGlass: Color get() = BackgroundDark.copy(alpha = 0.60f)
 

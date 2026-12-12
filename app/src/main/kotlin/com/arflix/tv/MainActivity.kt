@@ -429,6 +429,21 @@ class MainActivity : ComponentActivity() {
                 com.arflix.tv.ui.theme.FiptvBackground.color =
                     com.arflix.tv.fiptv.FiptvBackgrounds.byId(fiptvBackgroundId).color
             }
+            // fIPTV: Theme und Symbolstil des aktiven Profils (Kinderprofil: Standard „Rund“)
+            val fiptvThemePrefs by remember(activeProfileId) {
+                this@MainActivity.settingsDataStore.data.map { prefs ->
+                    activeProfileId?.let { id ->
+                        prefs[androidx.datastore.preferences.core.stringPreferencesKey("profile_${id}_${com.arflix.tv.fiptv.FiptvTheme.PREF_THEME}")] to
+                            prefs[androidx.datastore.preferences.core.stringPreferencesKey("profile_${id}_${com.arflix.tv.fiptv.FiptvTheme.PREF_ICONS}")]
+                    }
+                }
+            }.collectAsStateWithLifecycle(initialValue = null)
+            val fiptvActiveProfile by remember { profileRepository.get().activeProfile }.collectAsStateWithLifecycle(initialValue = null)
+            LaunchedEffect(fiptvThemePrefs, fiptvActiveProfile?.isKidsProfile) {
+                com.arflix.tv.fiptv.FiptvTheme.current = com.arflix.tv.fiptv.FiptvTheme.byId(fiptvThemePrefs?.first)
+                com.arflix.tv.fiptv.FiptvTheme.iconStyle = com.arflix.tv.fiptv.FiptvIconStyle.byId(fiptvThemePrefs?.second)
+                    ?: if (fiptvActiveProfile?.isKidsProfile == true) com.arflix.tv.fiptv.FiptvIconStyle.ROUND else com.arflix.tv.fiptv.FiptvIconStyle.LINES
+            }
             val initialAppLanguage = remember {
                 getSharedPreferences("app_locale", Context.MODE_PRIVATE)
                     .getString("locale_tag", null)?.takeIf { it.isNotBlank() }

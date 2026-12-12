@@ -65,7 +65,7 @@ fun FiptvTitleWordsDialog() {
     var text by remember { mutableStateOf(FiptvTitleWords.text()) }
     Dialog(onDismissRequest = { FiptvTitleWords.editRequested = false }) {
         Column(
-            Modifier.width(560.dp).background(Color(0xFF15171E), RoundedCornerShape(16.dp)).padding(22.dp),
+            Modifier.width(560.dp).background(com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF15171E)), RoundedCornerShape(16.dp)).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             androidx.tv.material3.Text("Wörter aus Titeln entfernen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)

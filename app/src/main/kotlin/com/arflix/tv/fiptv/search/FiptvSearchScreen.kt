@@ -63,8 +63,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Bg = Color(0xFF0B0D12)
-private val Panel = Color(0xFF1A1E27)
+private val Bg: Color get() = com.arflix.tv.fiptv.FiptvTheme.bgOr(Color(0xFF0B0D12))
+private val Panel: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF1A1E27))
 
 /**
  * fIPTV: „Suche über alles“ – ein Suchfeld für Live-TV-Programm, Sender, Anbieter-Filme/-Serien,
@@ -182,7 +182,7 @@ fun FiptvSearchScreen(
                     title = (if (reminded) "◉ " else "") + hit.program.title,
                     line1 = hit.channel.name,
                     line2 = if (hit.live) "● Läuft gerade – ansehen" else "${when_(hit.program.startUtcMillis)} · merken",
-                    accent = if (hit.live) Color(0xFFE53935) else null,
+                    accent = if (hit.live) com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFFE53935)) else null,
                     image = hit.channel.logo,
                 ) {
                     if (hit.live) onTuneChannel(hit.channel.id)
@@ -379,7 +379,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.fiptvTap(onClick),
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(24.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color(0xFFE53935) else Color.White.copy(alpha = 0.12f),
+            containerColor = if (selected) com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFFE53935)) else Color.White.copy(alpha = 0.12f),
             contentColor = Color.White,
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,

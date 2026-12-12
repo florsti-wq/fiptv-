@@ -61,22 +61,30 @@ import com.arflix.tv.ui.theme.TextSecondary
  * Premium navigation sidebar with smooth animations
  * Ultra slim icon-only bar with animated focus states
  */
-enum class SidebarItem(val icon: ImageVector, @StringRes val labelRes: Int) {
-    SEARCH(com.arflix.tv.fiptv.FiptvIcons.Search, R.string.search),
-    HOME(com.arflix.tv.fiptv.FiptvIcons.Home, R.string.home),
-    WATCHLIST(com.arflix.tv.fiptv.FiptvIcons.Bookmark, R.string.nav_library),
-    TV(com.arflix.tv.fiptv.FiptvIcons.LiveTv, R.string.tv_shows),
+enum class SidebarItem(private val iconOf: () -> ImageVector, @StringRes val labelRes: Int) {
+    SEARCH({ com.arflix.tv.fiptv.FiptvIcons.Search }, R.string.search),
+    HOME({ com.arflix.tv.fiptv.FiptvIcons.Home }, R.string.home),
+    WATCHLIST({ com.arflix.tv.fiptv.FiptvIcons.Bookmark }, R.string.nav_library),
+    TV({ com.arflix.tv.fiptv.FiptvIcons.LiveTv }, R.string.tv_shows),
+
     // fIPTV: Filme und Serien des IPTV-Anbieters (getrennt von TMDB/Addons)
-    VOD(com.arflix.tv.fiptv.FiptvIcons.Film, R.string.fiptv_nav_vod),
+    VOD({ com.arflix.tv.fiptv.FiptvIcons.Film }, R.string.fiptv_nav_vod),
+
     // fIPTV: eigene Filme vom Heimserver (Jellyfin/Plex/Emby)
-    MYFILMS(com.arflix.tv.fiptv.FiptvIcons.MyServer, R.string.fiptv_nav_myfilms),
+    MYFILMS({ com.arflix.tv.fiptv.FiptvIcons.MyServer }, R.string.fiptv_nav_myfilms),
+
     // fIPTV: Sport (Bundesliga, Champions League, Sports-Hub)
-    SPORT(com.arflix.tv.fiptv.FiptvIcons.Trophy, R.string.fiptv_nav_sport),
+    SPORT({ com.arflix.tv.fiptv.FiptvIcons.Trophy }, R.string.fiptv_nav_sport),
+
     // fIPTV: Mediatheken der öffentlich-rechtlichen Sender
-    MEDIATHEK(com.arflix.tv.fiptv.FiptvIcons.Mediathek, R.string.fiptv_nav_mediathek),
+    MEDIATHEK({ com.arflix.tv.fiptv.FiptvIcons.Mediathek }, R.string.fiptv_nav_mediathek),
+
     // fIPTV: YouTube
-    YOUTUBE(com.arflix.tv.fiptv.FiptvIcons.VideoScreen, R.string.fiptv_nav_youtube),
-    SETTINGS(com.arflix.tv.fiptv.FiptvIcons.Settings, R.string.settings)
+    YOUTUBE({ com.arflix.tv.fiptv.FiptvIcons.VideoScreen }, R.string.fiptv_nav_youtube),
+    SETTINGS({ com.arflix.tv.fiptv.FiptvIcons.Settings }, R.string.settings);
+
+    // fIPTV: Symbol je nach gewähltem Symbolstil
+    val icon: ImageVector get() = iconOf()
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -303,7 +311,7 @@ private fun SidebarIcon(
             Icon(
                 imageVector = item.icon,
                 contentDescription = label,
-                tint = iconColor,
+                tint = com.arflix.tv.fiptv.FiptvIcons.tint(item.icon, iconColor),
                 modifier = Modifier
                     .size(20.dp)
                     .graphicsLayer {

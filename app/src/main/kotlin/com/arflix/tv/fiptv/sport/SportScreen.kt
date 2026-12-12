@@ -58,7 +58,7 @@ import com.arflix.tv.ui.theme.BackgroundDark
 import com.arflix.tv.util.LocalDeviceType
 
 internal val Muted = Color(0xFFA0A6B4)
-internal val Accent = Color(0xFF22C55E)
+internal val Accent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF22C55E))
 internal val LiveRed = Color(0xFFEF4444)
 private val Highlight = Color(0xFF2A3A2E)
 
@@ -295,7 +295,7 @@ private fun LazyListScope.eventItems(ev: SportGuideEvent, context: android.conte
 private enum class HubDay(val label: String) { YESTERDAY("Gestern"), TODAY("Heute"), TOMORROW("Morgen"), LATER("Weitere Tage") }
 
 private val TodayBlue = Color(0xFF38BDF8)
-private val HubCard = Color(0xFF1B1F2A)
+private val HubCard: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelHiOr(Color(0xFF1B1F2A))
 
 private fun dayOffset(ms: Long): Long {
     val zone = java.time.ZoneId.systemDefault()
@@ -377,8 +377,8 @@ private fun GameCard(m: SportMatch, sources: GameSources?, searching: Boolean, f
     val (barA, barB) = when {
         m.isLive -> LiveRed to Color(0xFFF59E0B)
         m.isFinished -> Color(0xFF4B5563) to Color(0xFF4B5563)
-        today -> TodayBlue to Color(0xFF8B5CF6)
-        else -> Color(0xFF8B5CF6) to Color(0xFF6366F1)
+        today -> TodayBlue to com.arflix.tv.fiptv.FiptvTheme.accent2Or(Color(0xFF8B5CF6))
+        else -> com.arflix.tv.fiptv.FiptvTheme.accent2Or(Color(0xFF8B5CF6)) to Color(0xFF6366F1)
     }
     Surface(
         onClick = onClick,

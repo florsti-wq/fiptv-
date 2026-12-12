@@ -340,6 +340,9 @@ class CloudSyncRepository @Inject constructor(
         val streamProviderEnabledMap: Map<String, Boolean> = emptyMap(),
         // fIPTV: Hintergrundfarbe (null von älteren Ständen: lokale Wahl behalten)
         val fiptvBackground: String? = null,
+        // fIPTV: Theme und Symbolstil (null von älteren Ständen: lokale Wahl behalten)
+        val fiptvTheme: String? = null,
+        val fiptvIconStyle: String? = null,
         // fIPTV: Weiterschauen (Anbieter-VOD/Mediathek) und gemerkte YouTube-Kanäle, je als JSON
         val fiptvResumeJson: String? = null,
         val fiptvYtChannelsJson: String? = null,
@@ -726,6 +729,8 @@ class CloudSyncRepository @Inject constructor(
                         watchlistOnHome = prefs[watchlistOnHomeKeyFor(profile.id)] ?: false,
                         clockFormat = prefs[clockFormatKeyFor(profile.id)] ?: "24h",
                         fiptvBackground = prefs[profileManager.profileStringKeyFor(profile.id, com.arflix.tv.fiptv.FiptvBackgrounds.PREF_NAME)],
+                        fiptvTheme = prefs[profileManager.profileStringKeyFor(profile.id, com.arflix.tv.fiptv.FiptvTheme.PREF_THEME)],
+                        fiptvIconStyle = prefs[profileManager.profileStringKeyFor(profile.id, com.arflix.tv.fiptv.FiptvTheme.PREF_ICONS)],
                         fiptvResumeJson = runCatching { com.arflix.tv.fiptv.FiptvResume.exportJson(context, profile.id) }.getOrNull(),
                         fiptvYtChannelsJson = prefs[profileManager.profileStringKeyFor(profile.id, "fiptv_yt_channels")],
                         fiptvSportTeamsJson = prefs[profileManager.profileStringKeyFor(profile.id, "fiptv_sport_teams")],
@@ -1701,6 +1706,8 @@ class CloudSyncRepository @Inject constructor(
                         state.fiptvBackground?.let {
                             prefs[profileManager.profileStringKeyFor(profileId, com.arflix.tv.fiptv.FiptvBackgrounds.PREF_NAME)] = it
                         }
+                        state.fiptvTheme?.let { prefs[profileManager.profileStringKeyFor(profileId, com.arflix.tv.fiptv.FiptvTheme.PREF_THEME)] = it }
+                        state.fiptvIconStyle?.let { prefs[profileManager.profileStringKeyFor(profileId, com.arflix.tv.fiptv.FiptvTheme.PREF_ICONS)] = it }
                         state.fiptvSportTeamsJson?.let {
                             prefs[profileManager.profileStringKeyFor(profileId, "fiptv_sport_teams")] = it
                         }

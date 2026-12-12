@@ -261,7 +261,7 @@ private fun TopBarNavChip(
         Icon(
             imageVector = item.icon,
             contentDescription = label,
-            tint = iconColor,
+            tint = com.arflix.tv.fiptv.FiptvIcons.tint(item.icon, iconColor),
             modifier = Modifier.size(18.dp)
         )
         Text(
@@ -327,7 +327,7 @@ private fun TopBarSettingsGear(
         Icon(
             imageVector = com.arflix.tv.fiptv.FiptvIcons.Settings,
             contentDescription = stringResource(R.string.settings),
-            tint = iconColor,
+            tint = com.arflix.tv.fiptv.FiptvIcons.tint(com.arflix.tv.fiptv.FiptvIcons.Settings, iconColor),
             modifier = Modifier.size(20.dp)
         )
 

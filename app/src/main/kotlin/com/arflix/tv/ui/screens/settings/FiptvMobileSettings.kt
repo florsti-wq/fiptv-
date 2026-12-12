@@ -3,6 +3,7 @@ package com.arflix.tv.ui.screens.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.LiveTv
@@ -153,6 +154,20 @@ internal fun FiptvMobilePlaybackRows() {
 @Composable
 internal fun FiptvMobileAppearanceRows() {
     MobileSettingsCategory(title = "FIPTV") {
+        MobileSettingsRow(
+            icon = Icons.Default.Palette,
+            title = "Theme",
+            subtitle = "Farben der App (pro Profil, auf allen Geräten)",
+            value = com.arflix.tv.fiptv.FiptvTheme.themeLabel(),
+            onClick = { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "theme" },
+        )
+        MobileSettingsRow(
+            icon = Icons.Default.AutoAwesome,
+            title = "Symbolstil",
+            subtitle = "Linien, Gefüllt, Rund oder Bunt",
+            value = com.arflix.tv.fiptv.FiptvTheme.iconLabel(),
+            onClick = { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "icons" },
+        )
         MobileSettingsRow(
             icon = Icons.Default.Edit,
             title = "Wörter aus Titeln entfernen",

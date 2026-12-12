@@ -105,7 +105,7 @@ import kotlinx.coroutines.withContext
  * Spieldetails, Erinnerungen und alle Sport-Sendungen aus dem eigenen TV-Programm.
  */
 
-private val PanelBg = Color(0xFF15171E)
+private val PanelBg: Color get() = com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF15171E))
 private val FgDim = Color(0xFFB4B8C4)
 private val FgMute = Color(0xFF7C8191)
 private val HubLive = Color(0xFFFF3B30)
@@ -540,7 +540,7 @@ private fun HeroButton(a: HeroAction) {
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = when { a.primary -> HubLive; a.active -> Color.White.copy(alpha = .20f); else -> Color.White.copy(alpha = .08f) },
-            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF0B0B0D)),
+            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = com.arflix.tv.fiptv.FiptvTheme.bgOr(Color(0xFF0B0B0D))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = if (a.primary) 18.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -572,7 +572,7 @@ private fun RailItem(label: String, selected: Boolean, sport: HubSport? = null, 
             .onFocusChanged { focused = it.isFocused }.then(Modifier.fiptvTap(onClick)),
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
         colors = ClickableSurfaceDefaults.colors(containerColor = if (selected) Color.White.copy(alpha = .11f) else Color.Transparent,
-            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF0B0B0D)),
+            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = com.arflix.tv.fiptv.FiptvTheme.bgOr(Color(0xFF0B0B0D))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -604,7 +604,7 @@ private fun HubChip(label: String, active: Boolean, count: Int = 0, live: Boolea
         modifier = Modifier.height(if (small) 30.dp else 36.dp).then(Modifier.fiptvTap(onClick)),
         shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(containerColor = if (active) Color.White.copy(alpha = .20f) else Color.White.copy(alpha = .07f),
-            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = Color(0xFF0B0B0D)),
+            contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = com.arflix.tv.fiptv.FiptvTheme.bgOr(Color(0xFF0B0B0D))),
         border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, if (active) Color.White.copy(alpha = .35f) else Color.Transparent), shape = RoundedCornerShape(50))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
     ) {
@@ -714,7 +714,7 @@ private fun rememberTeamColor(name: String, logo: String?, avoid: Color? = null)
     return animateColorAsState(target, tween(320), label = "hub-team-colour")
 }
 
-private fun Color.readable(): Color = if (luminance() > 0.5f) Color(0xFF0B0B0D) else Color.White
+private fun Color.readable(): Color = if (luminance() > 0.5f) com.arflix.tv.fiptv.FiptvTheme.bgOr(Color(0xFF0B0B0D)) else Color.White
 
 @Composable
 private fun HubSplitArt(home: String, away: String, homeLogo: String?, awayLogo: String?, modifier: Modifier, large: Boolean, score: String?) {

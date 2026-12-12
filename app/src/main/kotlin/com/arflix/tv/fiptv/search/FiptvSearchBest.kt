@@ -123,8 +123,8 @@ internal fun BestHitCard(hit: BestHit, onClick: () -> Unit) {
         modifier = Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(200.dp).fiptvTap(onClick),
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xFF1B1F2A), contentColor = Color.White,
-            focusedContainerColor = Color(0xFF232838), focusedContentColor = Color.White,
+            containerColor = com.arflix.tv.fiptv.FiptvTheme.panelHiOr(Color(0xFF1B1F2A)), contentColor = Color.White,
+            focusedContainerColor = com.arflix.tv.fiptv.FiptvTheme.panelHiOr(Color(0xFF232838)), focusedContentColor = Color.White,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         border = ClickableSurfaceDefaults.border(
@@ -145,13 +145,13 @@ internal fun BestHitCard(hit: BestHit, onClick: () -> Unit) {
                 else Text(title.take(2).uppercase(), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.5f))
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("BESTER TREFFER · ${kind.uppercase()}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7EF2FF))
+                Text("BESTER TREFFER · ${kind.uppercase()}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF7EF2FF)))
                 Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (line.isNotBlank()) Text(line, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.clip(RoundedCornerShape(22.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF22D3EE), Color(0xFF8B5CF6))))
+                        .background(Brush.horizontalGradient(listOf(com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF22D3EE)), com.arflix.tv.fiptv.FiptvTheme.accent2Or(Color(0xFF8B5CF6)))))
                         .padding(horizontal = 18.dp, vertical = 8.dp),
                 ) { Text("▶  $action", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White) }
             }

@@ -195,7 +195,7 @@ internal fun GuardButton(label: String, primary: Boolean, onClick: () -> Unit, m
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(border = BorderStroke(3.dp, Color(0xFF22D3EE)), shape = RoundedCornerShape(8.dp)),
+            focusedBorder = Border(border = BorderStroke(3.dp, com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF22D3EE))), shape = RoundedCornerShape(8.dp)),
         ),
     ) {
         Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))

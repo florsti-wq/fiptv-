@@ -2173,6 +2173,17 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** fIPTV: nächste Hintergrundfarbe für das aktive Profil wählen. */
+    /** fIPTV: Theme / Symbolstil fürs aktive Profil speichern und abgleichen */
+    fun setFiptvTheme(theme: String?, icons: String?) {
+        viewModelScope.launch {
+            context.settingsDataStore.edit { prefs ->
+                theme?.let { prefs[profileManager.profileStringKey(com.arflix.tv.fiptv.FiptvTheme.PREF_THEME)] = it }
+                icons?.let { prefs[profileManager.profileStringKey(com.arflix.tv.fiptv.FiptvTheme.PREF_ICONS)] = it }
+            }
+            syncLocalStateToCloud(silent = true)
+        }
+    }
+
     fun cycleFiptvBackground() {
         if (!canManage("appearance")) return
         val next = com.arflix.tv.fiptv.FiptvBackgrounds.next(_uiState.value.fiptvBackground).id

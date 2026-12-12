@@ -51,7 +51,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val ZapAccent = Color(0xFF5CE1E6)
+private val ZapAccent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6))
 
 /**
  * fIPTV: Senderwechsel im Vollbild.

@@ -43,7 +43,7 @@ import com.arflix.tv.fiptv.live.FiptvChannelCleanup
 import com.arflix.tv.fiptv.live.FiptvCustomGroups
 import com.arflix.tv.fiptv.live.FiptvEpgMap
 
-private val PickerAccent = Color(0xFF5CE1E6)
+private val PickerAccent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6))
 
 @Composable
 private fun PickerRow(
@@ -84,7 +84,7 @@ private fun PickerFrame(title: String, hint: String?, onDismiss: () -> Unit, con
             modifier = Modifier
                 .width(560.dp)
                 .heightIn(max = 620.dp)
-                .background(Color(0xFF17181C), RoundedCornerShape(14.dp))
+                .background(com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF17181C)), RoundedCornerShape(14.dp))
                 .border(1.dp, PickerAccent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                 .padding(18.dp),
         ) {

@@ -35,7 +35,7 @@ import coil.compose.AsyncImage
 import com.arflix.tv.ui.theme.BackgroundCard
 
 private val Muted = Color(0xFFA0A6B4)
-private val ProgressColor = Color(0xFFE53935)
+private val ProgressColor: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFFE53935))
 
 /**
  * fIPTV: Reihe „Weiterschauen“ (Anbieter-VOD, Mediathek).

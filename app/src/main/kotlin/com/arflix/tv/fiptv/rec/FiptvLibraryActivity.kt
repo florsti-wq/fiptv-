@@ -44,7 +44,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Accent = Color(0xFF5CE1E6)
+private val Accent: Color get() = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF5CE1E6))
 
 /** fIPTV: Übersicht der Aufnahmen und Downloads. */
 class FiptvLibraryActivity : ComponentActivity() {
@@ -146,7 +146,7 @@ private fun LibraryScreen(onClose: () -> Unit) {
             val f = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
             Column(
-                Modifier.widthIn(max = 480.dp).background(Color(0xFF17181C), RoundedCornerShape(14.dp)).padding(16.dp),
+                Modifier.widthIn(max = 480.dp).background(com.arflix.tv.fiptv.FiptvTheme.panelOr(Color(0xFF17181C)), RoundedCornerShape(14.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(e.title, color = Color.White, fontSize = 18.sp, maxLines = 2)

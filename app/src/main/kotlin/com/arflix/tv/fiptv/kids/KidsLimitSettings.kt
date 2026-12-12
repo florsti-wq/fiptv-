@@ -175,7 +175,7 @@ fun KidsLimitDialogHost(viewModel: KidsLimitViewModel = hiltViewModel()) {
                                     focusedContentColor = Color.White,
                                 ),
                                 border = ClickableSurfaceDefaults.border(
-                                    focusedBorder = Border(border = BorderStroke(2.dp, Color(0xFF22D3EE)), shape = RoundedCornerShape(10.dp)),
+                                    focusedBorder = Border(border = BorderStroke(2.dp, com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF22D3EE))), shape = RoundedCornerShape(10.dp)),
                                 ),
                                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                             ) {
@@ -184,7 +184,7 @@ fun KidsLimitDialogHost(viewModel: KidsLimitViewModel = hiltViewModel()) {
                                         Text(row.profile.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                         Text("Heute auf diesem Gerät: ${row.usedMinutes} Min.", fontSize = 13.sp, color = Color(0xFFB3B8C4))
                                     }
-                                    Text(FiptvKids.limitLabel(row.limitMinutes), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF22D3EE))
+                                    Text(FiptvKids.limitLabel(row.limitMinutes), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.arflix.tv.fiptv.FiptvTheme.accentOr(Color(0xFF22D3EE)))
                                 }
                             }
                         }
