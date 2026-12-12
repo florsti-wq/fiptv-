@@ -45,8 +45,9 @@ export const incognitoEnabled = () => incognito;
 export function setIncognito(v: boolean) { incognito = v; emit(); }
 
 // ---------- Live TV beginnt mit ----------
-export const LIVE_START_LABELS = ["Alle Sender", "Alle Sender", "Favoriten"];
-export const liveStartView = () => Math.min(2, Number(get("fiptv.liveStart", "0")) || 0);
+export const LIVE_START_LABELS = ["Alle Sender", "Alle Sender", "Favoriten", "Startseite"];
+/** 0 Alle Sender, 2 Favoriten, 3 TV-Startseite (Standard) */
+export const liveStartView = () => { const v = Number(get("fiptv.liveStart", "3")); return v === 0 || v === 2 || v === 3 ? v : 3; };
 export const setLiveStartView = (v: number) => put("fiptv.liveStart", String(v));
 
 // ---------- Programmführer: Tag und Zoom ----------

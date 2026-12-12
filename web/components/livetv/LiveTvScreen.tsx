@@ -1,4 +1,5 @@
 "use client";
+import { TvStart } from "@/components/livetv/TvStart";
 import { liveStartView } from "@/lib/fiptvPlayerExtras";
 import { channelCleanupEnabled, cleanChannelName, tidyChannels } from "@/lib/fiptvChannelCleanup";
 import { animationsEnabled, takeStartLive } from "@/lib/fiptvEffects";
@@ -106,6 +107,8 @@ export function LiveTvScreen() {
 
   // fIPTV (wie mtivi): Live TV beginnt mit Alle Sender / Favoriten / wie zuletzt
   const [activeCategory, setActiveCategory] = useState(() => (liveStartView() === 2 ? "favorites" : "all"));
+  // fIPTV: TV-Startseite (wie Haven) – Standard, abschaltbar unter „Live TV beginnt mit“
+  const [showStart, setShowStart] = useState(() => liveStartView() === 3);
   const hasSportsAddons = addons.some(addon => sportsEventCatalogs(addon).length > 0);
   useEffect(() => {
     // fIPTV: Sport-Bereich entfernt (Sports-Hub)
@@ -573,6 +576,16 @@ export function LiveTvScreen() {
   const openCategories = () => { setGroupsOpen(true); requestAnimationFrame(() => document.querySelector<HTMLElement>(".livetv-cats button.is-active")?.focus()); };
   const hasContent = channels.length > 0 || hasSportsAddons;
   const menuFavoriteIndex = menu ? favoritePosition(favorites, menu.channel.id, channelById) : -1;
+
+  if (showStart && channels.length > 0) return (
+    <div className="screen livetv-shell">
+      <TvStart channels={channels} favorites={favoriteChannels} nowNext={iptvSnapshot.nowNext}
+        lastChannelId={tvSession.lastChannelId || loadStored<string | null>(lastChannelKey, null)} loadGuide={loadIptvGuide}
+        onPlay={(channel) => { setShowStart(false); tune(channel); }}
+        onOpenGuide={(category) => { setActiveCategory(category); setSelectedChannelId(null); setShowStart(false); }}
+        onToggleFavorite={toggleFavorite} />
+    </div>
+  );
 
   return (
     <div className="screen livetv-shell" onPointerDownCapture={() => { pointerNavigation.current = true; }} onKeyDownCapture={() => { pointerNavigation.current = false; }}>

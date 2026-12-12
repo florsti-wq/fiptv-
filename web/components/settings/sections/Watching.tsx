@@ -466,8 +466,8 @@ function StartLiveToggle() {
 }
 
 function LiveStartSelect() {
-  const [value, setValue] = useState(() => String(liveStartView() === 2 ? 2 : 0));
-  return <Select label="Live TV beginnt mit" value={value} options={[["0", "Alle Sender"], ["2", "Favoriten"]]}
+  const [value, setValue] = useState(() => String(liveStartView()));
+  return <Select label="Live TV beginnt mit" value={value} options={[["3", "Startseite"], ["0", "Alle Sender"], ["2", "Favoriten"]]}
     onChange={(v) => { setLiveStartView(Number(v)); setValue(v); }} />;
 }
 

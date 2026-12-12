@@ -1133,3 +1133,50 @@ html.is-tv .livetv-search:focus-within { box-shadow: 0 0 0 3px var(--accent, #ff
 /* fIPTV: Tag wählen und Zoom im Programmführer */
 .guide-window-controls .guide-day-select{height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 10px;margin-left:8px}
 .guide-window-controls .guide-day-select option{color:#000}
+
+/* fIPTV: TV-Startseite */
+.tv-start { padding: var(--page-top) clamp(16px, 4vw, 56px) 48px; display: flex; flex-direction: column; gap: 22px; max-width: 1500px; }
+.tv-start h2 { display: flex; align-items: baseline; gap: 10px; font-size: 22px; margin: 0 0 10px; }
+.tv-start h2 small { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.55); }
+.tvs-more { margin-left: auto; padding: 6px 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; cursor: pointer; }
+.tvs-tabs { display: flex; gap: 10px; }
+.tvs-tabs button { padding: 9px 18px; border-radius: 22px; border: 0; background: rgba(255,255,255,.1); color: #fff; font-weight: 600; cursor: pointer; }
+.tvs-tabs button.is-active { background: var(--fiptv-accent, #5ce1e6); color: #001016; }
+.tvs-hero { display: flex; gap: 22px; padding: 22px; border-radius: 18px; background: var(--fiptv-panel, #14161c); }
+.tvs-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tvs-hero h1 { margin: 0; font-size: 32px; }
+.tvs-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: rgba(255,255,255,.75); margin: 0; }
+.tvs-desc { color: rgba(255,255,255,.7); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tvs-next { color: rgba(255,255,255,.55); margin: 0; }
+.tvs-actions { display: flex; gap: 12px; margin-top: 6px; }
+.tvs-actions button { padding: 11px 22px; border-radius: 24px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font-weight: 700; cursor: pointer; }
+.tvs-actions .tvs-primary { border: 0; background: linear-gradient(90deg, var(--fiptv-accent, #22d3ee), var(--fiptv-accent2, #8b5cf6)); }
+.tvs-hero-art { position: relative; width: min(360px, 34%); aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; display: grid; place-items: center; }
+.tvs-hero-art img { width: 100%; height: 100%; object-fit: cover; }
+.tvs-hero-art img.is-logo { object-fit: contain; width: 50%; height: 50%; }
+.tvs-hero-art span { position: absolute; left: 10px; bottom: 8px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.tvs-hero-art span i { width: 8px; height: 8px; border-radius: 50%; background: var(--fiptv-accent, #5ce1e6); }
+.tvs-bar { display: inline-block; width: 140px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.tvs-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--fiptv-accent, #22d3ee), var(--fiptv-accent2, #8b5cf6)); }
+.tvs-list { display: flex; flex-direction: column; gap: 10px; }
+.tvs-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); background: var(--fiptv-panel, #14161c); color: #fff; text-align: left; cursor: pointer; }
+.tvs-row:hover, .tvs-row:focus-visible, .tvs-fav:hover, .tvs-fav:focus-visible, .tvs-kind:hover, .tvs-kind:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.tvs-mark { width: 4px; height: 44px; border-radius: 2px; background: #f59e0b; }
+.tvs-logo { width: 62px; height: 44px; border-radius: 8px; background: rgba(255,255,255,.06); display: grid; place-items: center; font-size: 11px; overflow: hidden; flex: 0 0 auto; }
+.tvs-logo img { max-width: 90%; max-height: 90%; object-fit: contain; }
+.tvs-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tvs-text strong { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvs-text small { color: rgba(255,255,255,.65); font-size: 14px; }
+.tvs-text small b { color: #f59e0b; }
+.tvs-row em { font-style: normal; font-weight: 600; padding: 6px 14px; border-radius: 16px; background: rgba(255,255,255,.08); }
+.tvs-favs, .tvs-kinds { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; }
+.tvs-fav { flex: 0 0 210px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); background: var(--fiptv-panel, #14161c); color: #fff; text-align: left; cursor: pointer; }
+.tvs-fav strong { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tvs-fav .tvs-bar { width: 100%; }
+.tvs-empty { padding: 18px; border: 1.5px dashed rgba(255,255,255,.25); border-radius: 14px; color: rgba(255,255,255,.65); margin: 0; }
+.tvs-kind { flex: 0 0 170px; height: 200px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px; border-radius: 14px; border: 0; color: #fff; text-align: left; cursor: pointer;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fiptv-accent, #5ce1e6) 45%, transparent), color-mix(in srgb, var(--fiptv-accent2, #8b5cf6) 25%, #000)); background-size: cover; background-position: center; }
+.tvs-kind strong { font-size: 20px; }
+.tvs-kind small { font-size: 13px; color: rgba(255,255,255,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvs-kind em { font-style: normal; font-size: 12px; color: rgba(255,255,255,.6); }
+@media (max-width: 760px) { .tvs-hero { flex-direction: column-reverse; } .tvs-hero-art { width: 100%; } .tvs-hero h1 { font-size: 24px; } }
