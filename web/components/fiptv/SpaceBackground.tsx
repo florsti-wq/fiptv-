@@ -3,6 +3,7 @@
 import "./fiptvEffects.css";
 import { useEffect, useRef, useState } from "react";
 import { animationsEnabled, spaceMode, spacePaletteIndex, subscribeEffects } from "@/lib/fiptvEffects";
+import { fiptvTheme } from "@/lib/fiptvTheme";
 
 /**
  * fIPTV: animierter Weltraum-Hintergrund (viele Sterne, dezente Nebel, ferne Galaxien).
@@ -17,7 +18,9 @@ const PALS: Array<Array<[number, number, number]>> = [
 
 type Star = { x: number; y: number; p: number; d: number; col: string };
 
-export function SpaceBackground() {
+export function SpaceBackground({ theme }: { theme?: string } = {}) {
+  // fIPTV: Themes färben die Nebel (Neon: Farbstimmung wie bisher)
+  const themeHues = fiptvTheme(theme).galaxy;
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [mode, setMode] = useState(0);
   const [pal, setPal] = useState(0);
@@ -59,7 +62,7 @@ export function SpaceBackground() {
       N.width = Math.round(W * 0.8); N.height = Math.round(H * 0.8);
       const g = N.getContext("2d")!;
       g.globalCompositeOperation = "lighter";
-      for (const [h, s, l] of PALS[pal]) {
+      for (const [h, s, l] of (themeHues ?? PALS[pal])) {
         let px = N.width * (0.2 + R() * 0.6), py = N.height * (0.2 + R() * 0.6);
         for (let i = 0; i < 22; i++) {
           px += (R() - 0.5) * N.width * 0.07; py += (R() - 0.5) * N.height * 0.07;
@@ -132,7 +135,7 @@ export function SpaceBackground() {
     const onResize = () => { build(); if (!animationsEnabled()) draw(0); };
     window.addEventListener("resize", onResize);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); t0 = 0; };
-  }, [mode, pal]);
+  }, [mode, pal, themeHues]);
 
   if (mode === 0) return null;
   return <canvas ref={ref} className="fiptv-space-bg" aria-hidden="true" />;

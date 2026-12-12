@@ -38,7 +38,7 @@ type Props = { size?: number; strokeWidth?: number; className?: string; style?: 
 export function FiptvIcon({ name, size = 22, strokeWidth = 1.8, className, style, title }: Props & { name: FiptvIconName }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
-      strokeLinecap="round" strokeLinejoin="round" className={className} style={{ flex: "0 0 auto", ...style }}
+      strokeLinecap="round" strokeLinejoin="round" className={`fiptv-icon${className ? ` ${className}` : ""}`} data-icon={name} style={{ flex: "0 0 auto", ...style }}
       aria-hidden={title ? undefined : true} role={title ? "img" : undefined} aria-label={title}
       // feste, eigene Zeichnungen (keine Nutzerdaten)
       dangerouslySetInnerHTML={{ __html: PATHS[name] }} />

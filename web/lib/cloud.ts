@@ -500,6 +500,8 @@ function androidProfileSettings(settings: AppSettings) {
     showLoadingStats: settings.showLoadingStats,
     spoilerBlurEnabled: settings.spoilerBlur,
     ...(settings.fiptvBackground ? { fiptvBackground: settings.fiptvBackground } : {}),
+    ...(settings.fiptvTheme ? { fiptvTheme: settings.fiptvTheme } : {}),
+    ...(settings.fiptvIconStyle ? { fiptvIconStyle: settings.fiptvIconStyle } : {}),
     ...(typeof settings.fiptvYtChannelsJson === "string" ? { fiptvYtChannelsJson: settings.fiptvYtChannelsJson } : {}),
     ...(typeof settings.fiptvSportTeamsJson === "string" ? { fiptvSportTeamsJson: settings.fiptvSportTeamsJson } : {}),
     volumeBoostDb: Math.max(0, Math.min(15, Number(settings.volumeBoostDb) || 0)),
@@ -557,6 +559,8 @@ function settingsFromAndroidProfile(value: unknown): Partial<AppSettings> {
   if ("showLoadingStats" in state) partial.showLoadingStats = Boolean(state.showLoadingStats);
   if ("spoilerBlurEnabled" in state) partial.spoilerBlur = Boolean(state.spoilerBlurEnabled);
   if (typeof state.fiptvBackground === "string" && state.fiptvBackground) partial.fiptvBackground = state.fiptvBackground;
+  if (typeof state.fiptvTheme === "string" && state.fiptvTheme) partial.fiptvTheme = state.fiptvTheme;
+  if (typeof state.fiptvIconStyle === "string" && state.fiptvIconStyle) partial.fiptvIconStyle = state.fiptvIconStyle;
   if (typeof state.fiptvYtChannelsJson === "string") partial.fiptvYtChannelsJson = state.fiptvYtChannelsJson;
   if (typeof state.fiptvSportTeamsJson === "string") partial.fiptvSportTeamsJson = state.fiptvSportTeamsJson;
   if ("fiptvKidsLimit" in state) partial.fiptvKidsLimit = Math.max(0, Number(state.fiptvKidsLimit) || 0);

@@ -1,6 +1,7 @@
 "use client";
 
 import { fiptvBackgroundColor, lighten } from "@/lib/fiptvBackgrounds";
+import { fiptvIconStyle, fiptvTheme, fiptvThemeStyle, isDefaultTheme } from "@/lib/fiptvTheme";
 import type { CSSProperties } from "react";
 
 function fiptvBackgroundStyle(id: string): CSSProperties {
@@ -229,7 +230,10 @@ export function AppShell() {
   }
   if (view === "login") return <><ScreenBoundary screen="login"><LoginScreen /></ScreenBoundary><ShellOverlays /></>;
 
-  const accent = ACCENTS[settings.accentColor] ?? ACCENTS.arctic;
+  // fIPTV: Themes – ohne eigene Akzentfarbe gilt die des Themes
+  const themeNeon = isDefaultTheme(settings.fiptvTheme);
+  const accent = !themeNeon && (settings.accentColor ?? "arctic") === "arctic" ? fiptvTheme(settings.fiptvTheme).accent : ACCENTS[settings.accentColor] ?? ACCENTS.arctic;
+  const iconStyle = fiptvIconStyle(settings.fiptvIconStyle, Boolean(kidsLevelOf(activeProfile)));
 
   // Explore mode: signed-in accounts use the app; the gate asks for Premium
   // only when something would play. Self-hosted builds and the Android app
@@ -240,14 +244,16 @@ export function AppShell() {
     {view === "app" && <DetailsPrefetch />}
     {view === "profiles" ? <ScreenBoundary screen="profiles"><ProfileSelectionScreen /></ScreenBoundary> :
     <main
-      className={`app-shell ${settings.oledBlack ? "oled" : ""} ${settings.spoilerBlur ? "spoiler-blur" : ""}`}
+      className={`app-shell ${settings.oledBlack ? "oled" : ""} ${settings.spoilerBlur ? "spoiler-blur" : ""} fiptv-theme-${fiptvTheme(settings.fiptvTheme).id}`}
+      data-fiptv-icons={iconStyle}
       style={{
         ["--accent" as string]: accent,
-        ...(!settings.oledBlack && settings.fiptvBackground && settings.fiptvBackground !== "default" ? fiptvBackgroundStyle(settings.fiptvBackground) : {})
+        ...(!settings.oledBlack && themeNeon && settings.fiptvBackground && settings.fiptvBackground !== "default" ? fiptvBackgroundStyle(settings.fiptvBackground) : {}),
+        ...(!settings.oledBlack ? fiptvThemeStyle(settings.fiptvTheme) : {})
       }}
     >
       {/* fIPTV: Weltraum-Hintergrund auf Start- und Einstellungsseite */}
-      {!activeStream && !selected && (section === "home" || section === "settings") && !settings.oledBlack && <SpaceBackground />}
+      {!activeStream && !selected && (section === "home" || section === "settings") && !settings.oledBlack && <SpaceBackground theme={settings.fiptvTheme} />}
       {(!activeStream || (section === "tv" && activeChannel)) && <TopNav />}
       <PartnerLinkHandler />
 

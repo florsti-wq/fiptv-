@@ -6,7 +6,7 @@
 /* Neon-Schriftzug: Umriss mit Glühen, „zündet“ mit kurzem Flackern */
 @font-face { font-family: "fIPTV Lexend"; src: url("/fonts/fiptv-lexend.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
 .fiptv-intro-logo { display: flex; gap: 4px; font-family: "fIPTV Lexend", system-ui, sans-serif; font-size: clamp(56px, 6vw, 96px); font-weight: 600; letter-spacing: 2px;
-  color: transparent; -webkit-text-stroke: 2px #7ef2ff; animation: fiptv-neon-on 700ms linear 380ms both; }
+  color: transparent; -webkit-text-stroke: 2px var(--fiptv-accent, #7ef2ff); animation: fiptv-neon-on 700ms linear 380ms both; }
 .fiptv-intro-logo span { display: inline-block; opacity: 0; transform: translateY(26px) scale(0.8); animation: fiptv-letter 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4) forwards; }
 .fiptv-intro-bar { height: 3px; width: 0; border-radius: 2px; background: linear-gradient(90deg, #4fe3f0, #b46cff); animation: fiptv-bar 650ms ease 450ms forwards; }
 @keyframes fiptv-neon-on {
@@ -41,7 +41,7 @@ html:not([data-fiptv-anim="off"]) .fiptv-star-pop { animation: fiptv-star 520ms 
 /* Senderwechsel: Vorhang schiebt sich in Tastenrichtung durch */
 .fiptv-zap-curtain { position: fixed; inset: 0; z-index: 135; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0e0e10; color: #fff; pointer-events: none; }
 .fiptv-zap-curtain strong { font-size: clamp(22px, 2.4vw, 40px); }
-.fiptv-zap-curtain i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #333; border-top-color: #5CE1E6; animation: fiptv-spin 800ms linear infinite; }
+.fiptv-zap-curtain i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #333; border-top-color: var(--fiptv-accent, #5ce1e6); animation: fiptv-spin 800ms linear infinite; }
 .fiptv-zap-curtain.is-up { animation: fiptv-curtain-up 950ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .fiptv-zap-curtain.is-down { animation: fiptv-curtain-down 950ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 @keyframes fiptv-curtain-up { 0% { transform: translateY(100%); } 22% { transform: translateY(0); } 72% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
@@ -63,3 +63,40 @@ html:not([data-fiptv-anim="off"]) .livetv-zap-info { animation: fiptv-banner-in 
 /* Aufnahme-Hinweis (Windows) */
 .fiptv-record-toast { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 200; background: rgba(20,20,22,.94); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 15px; animation: fiptv-toast 4.5s ease forwards; pointer-events: none; }
 @keyframes fiptv-toast { 0% { opacity: 0; transform: translate(-50%, 12px); } 8% { opacity: 1; transform: translate(-50%, 0); } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* fIPTV: Symbolstile (Einstellungen → Darstellung → Symbolstil) */
+.app-shell[data-fiptv-icons="filled"] svg.fiptv-icon:not(.fiptv-icon-preview) { stroke-width: 2.2; }
+.app-shell[data-fiptv-icons="filled"] svg.fiptv-icon:not(.fiptv-icon-preview) > * { fill: currentColor; fill-opacity: 0.38; }
+.app-shell[data-fiptv-icons="round"] svg.fiptv-icon:not(.fiptv-icon-preview) { stroke-width: 2.7; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Home"] { color: #60a5fa; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Search"] { color: #fbbf24; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Bookmark"] { color: #f472b6; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="LiveTv"] { color: #f87171; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Film"] { color: #a78bfa; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="MyServer"] { color: #34d399; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Mediathek"] { color: #38bdf8; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="VideoScreen"] { color: #ef4444; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Trophy"] { color: #facc15; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="Settings"] { color: #94a3b8; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="OnTv"] { color: #fb923c; }
+.app-shell[data-fiptv-icons="colorful"] svg.fiptv-icon:not(.fiptv-icon-preview)[data-icon="PlayCircle"] { color: #22d3ee; }
+
+/* Theme-Auswahl mit Vorschau */
+.fiptv-theme-tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+.fiptv-theme-tile { width: 140px; padding: 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); cursor: pointer; color: #fff; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.fiptv-theme-tile[aria-pressed="true"] { border: 2px solid #fff; }
+.fiptv-theme-tile:focus-visible, .fiptv-theme-tile:hover { outline: 3px solid #fff; outline-offset: 2px; }
+.fiptv-theme-tile .bar { display: flex; gap: 4px; align-items: center; }
+.fiptv-theme-tile .bar i { display: block; height: 6px; width: 16px; border-radius: 3px; background: rgba(255,255,255,.35); }
+.fiptv-theme-tile .bar b { display: block; height: 8px; width: 26px; border-radius: 4px; }
+.fiptv-theme-tile .cards { display: flex; gap: 5px; }
+.fiptv-theme-tile .cards span { width: 34px; height: 46px; border-radius: 5px; }
+.fiptv-theme-tile .cards span:first-child { outline: 1.5px solid #fff; }
+.fiptv-theme-tile .grad { height: 6px; border-radius: 3px; }
+.fiptv-theme-tile strong { font-size: 14px; }
+.fiptv-icon-tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+.fiptv-icon-tile { width: 140px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: var(--bg-card, #111); color: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.fiptv-icon-tile[aria-pressed="true"] { border: 2px solid #fff; }
+.fiptv-icon-tile:focus-visible, .fiptv-icon-tile:hover { outline: 3px solid #fff; outline-offset: 2px; }
+.fiptv-icon-tile .row { display: flex; gap: 10px; }
+.fiptv-icon-preview.pv-filled > * { fill: currentColor; fill-opacity: 0.38; }

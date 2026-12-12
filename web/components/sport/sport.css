@@ -103,11 +103,11 @@
 .sp-section h2 small { font-size: .8em; opacity: .7; font-weight: 600; }
 .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .sp-card { position: relative; display: flex; flex-direction: column; gap: 8px; text-align: left; color: #fff; cursor: pointer;
-  background: #1b1f2a; border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 14px 14px 10px; overflow: hidden; }
+  background: var(--fiptv-panel-hi, #1b1f2a); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 14px 14px 10px; overflow: hidden; }
 .sp-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--bar-a) 50%, var(--bar-b) 50%); }
 .sp-card.is-live { --bar-a: #ef4444; --bar-b: #f59e0b; }
-.sp-card.is-today { --bar-a: #38bdf8; --bar-b: #8b5cf6; }
-.sp-card.is-later { --bar-a: #8b5cf6; --bar-b: #6366f1; }
+.sp-card.is-today { --bar-a: #38bdf8; --bar-b: var(--fiptv-accent2, #8b5cf6); }
+.sp-card.is-later { --bar-a: var(--fiptv-accent2, #8b5cf6); --bar-b: #6366f1; }
 .sp-card.is-done { --bar-a: #4b5563; --bar-b: #4b5563; }
 .sp-card:hover, .sp-card:focus-visible { background: #262b38; outline: 2px solid var(--accent, #4f8cff); }
 .sp-card-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -134,7 +134,7 @@
 .hub-rail-item>i{width:3px;height:22px;border-radius:2px;background:transparent;flex:0 0 3px}
 .hub-rail-item.on{background:rgba(255,255,255,.11)}
 .hub-rail-item.on>i{background:#fff}
-.hub-rail-item:hover,.hub-rail-item:focus-visible{background:#fff;color:#0b0b0d;outline:none;transform:translateX(3px)}
+.hub-rail-item:hover,.hub-rail-item:focus-visible{background:#fff;color:var(--fiptv-bg, #0b0b0d);outline:none;transform:translateX(3px)}
 .hub-rail-item:hover>i,.hub-rail-item:focus-visible>i{background:transparent}
 .hub-rail-item span{display:flex;flex-direction:column;min-width:0}
 .hub-rail-item b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -148,10 +148,10 @@
 .hub-chips-label{color:#7c8191;font-size:10px;letter-spacing:1.2px;font-weight:600;text-transform:uppercase;white-space:nowrap}
 .hub-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.07);color:#fff;font-size:12px;white-space:nowrap;cursor:pointer;transition:transform .15s,background .15s}
 .hub-chip small{color:#7c8191;font-size:11px}
-.hub-chip:hover,.hub-chip:focus-visible{background:#fff;color:#0b0b0d;transform:scale(1.06);outline:none}
+.hub-chip:hover,.hub-chip:focus-visible{background:#fff;color:var(--fiptv-bg, #0b0b0d);transform:scale(1.06);outline:none}
 .hub-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3b30;margin-right:6px}
 .hub-note{color:#7c8191;font-size:13px;padding:6px 2px}
-.hub-hero{display:flex;height:180px;border-radius:14px;background:#15171e;overflow:hidden;margin:4px 0 8px}
+.hub-hero{display:flex;height:180px;border-radius:14px;background:var(--fiptv-panel, #15171e);overflow:hidden;margin:4px 0 8px}
 .hub-hero-art{position:relative;height:100%;aspect-ratio:16/9;flex:0 0 auto}
 .hub-hero-live{position:absolute;left:10px;bottom:10px}
 .hub-hero-body{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px 10px 18px}
@@ -169,14 +169,14 @@
 .hub-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.08);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:transform .15s,background .15s}
 .hub-btn.hub-primary{background:#ff3b30;padding:0 18px}
 .hub-btn.active{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4)}
-.hub-btn:hover,.hub-btn:focus-visible{background:#fff;color:#0b0b0d;transform:scale(1.06);outline:none}
+.hub-btn:hover,.hub-btn:focus-visible{background:#fff;color:var(--fiptv-bg, #0b0b0d);transform:scale(1.06);outline:none}
 .hub-progress{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden}
 .hub-progress i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ff8a65)}
 .hub-row{margin-top:12px;scroll-margin-top:calc(var(--topnav-bottom,84px) + 16px)}
 .hub-row h3{display:flex;align-items:center;font-size:17px;margin:0 0 2px 4px}
 .hub-row h3 small{color:#7c8191;font-size:13px;font-weight:400;margin-left:8px}
 .hub-cards{display:flex;gap:14px;overflow-x:auto;padding:10px 4px 12px;scroll-snap-type:x proximity}
-.hub-card{flex:0 0 250px;scroll-snap-align:start;border-radius:12px;background:#15171e;border:2px solid transparent;padding:0;color:#fff;text-align:left;cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s,background .15s}
+.hub-card{flex:0 0 250px;scroll-snap-align:start;border-radius:12px;background:var(--fiptv-panel, #15171e);border:2px solid transparent;padding:0;color:#fff;text-align:left;cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s,background .15s}
 .hub-card:hover,.hub-card:focus-visible{transform:scale(1.05);border-color:#fff;background:#242833;outline:none}
 .hub-card-art{position:relative;aspect-ratio:16/9}
 .hub-card-pills{position:absolute;left:6px;right:6px;bottom:6px;display:flex;align-items:center;gap:4px}
@@ -250,7 +250,7 @@
 .sp-setting{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin:3px 0;border-radius:10px;border:1px solid transparent;background:rgba(255,255,255,.05);color:#fff;font-size:14px;text-align:left;cursor:pointer}
 .sp-setting b{color:#22c55e;font-weight:600;white-space:nowrap}
 .sp-setting b.off{color:rgba(255,255,255,.5)}
-.sp-setting:hover,.sp-setting:focus-visible{background:#fff;color:#0b0b0d;outline:none}
+.sp-setting:hover,.sp-setting:focus-visible{background:#fff;color:var(--fiptv-bg, #0b0b0d);outline:none}
 .sp-settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 10px}
 .sp-setting-line{display:flex;align-items:center;gap:8px}
 .sp-setting-line .sp-setting{flex:1}

@@ -568,6 +568,9 @@ export interface AppSettings {
   oledBlack: boolean;
   /** fIPTV: Hintergrundfarbe des Profils (wie Android, z. B. "midnight") */
   fiptvBackground?: string;
+  /** fIPTV: Theme und Symbolstil des Profils (wie Android) */
+  fiptvTheme?: string;
+  fiptvIconStyle?: string;
   /** fIPTV: Tageslimit im Kinderprofil (Minuten, nur gelesen – eingestellt auf dem Fire TV) */
   fiptvKidsLimit?: number;
   /** fIPTV: YouTube-Kanäle des Profils, JSON [{id,title,thumb}] (gleich wie Fire TV) */

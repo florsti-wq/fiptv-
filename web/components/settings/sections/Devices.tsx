@@ -8,23 +8,53 @@ import { isLinux, isMac, isWindows, setVlcProtocolReady, triggerDownload, vlcPro
 import { useAppPick } from "@/lib/store";
 import { DownloadsPanel } from "../DownloadsPanel";
 import { FiptvLanShare } from "./FiptvLanShare";
+import { FIPTV_ICON_STYLES, FIPTV_THEMES, fiptvIconStyle } from "@/lib/fiptvTheme";
+import { FiptvIcon, type FiptvIconName } from "@/components/fiptv/FiptvIcon";
+import { kidsLevelOf } from "@/lib/kids";
 import { Group, Row, Segmented, Select, SectionHeader, Status, Swatches, TextInput, Toggle } from "../ui";
 
 const settingsKey = "arvio.web.settings";
 
 /* ---------- Home and appearance ---------- */
 
+const PREVIEW_ICONS: Array<[FiptvIconName, string]> = [["Home", "#60a5fa"], ["LiveTv", "#f87171"], ["Film", "#a78bfa"], ["Trophy", "#facc15"], ["Mediathek", "#38bdf8"], ["Search", "#fbbf24"]];
+
+function FiptvIconStylePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <div className="fiptv-icon-tiles" role="group" aria-label="Symbolstil">
+    {FIPTV_ICON_STYLES.map(([id, name]) => <button key={id} type="button" className="fiptv-icon-tile" aria-pressed={value === id} onClick={() => onChange(id)}>
+      {[0, 3].map((start) => <span key={start} className="row">{PREVIEW_ICONS.slice(start, start + 3).map(([icon, color]) =>
+        <FiptvIcon key={icon} name={icon} size={28} strokeWidth={id === "filled" ? 2.2 : id === "round" ? 2.7 : 1.8}
+          className={`fiptv-icon-preview ${id === "filled" ? "pv-filled" : ""}`} style={id === "colorful" ? { color } : undefined} />)}</span>)}
+      <strong>{name}</strong>
+    </button>)}
+  </div>;
+}
+
 export function AppearanceSection() {
-  const { settings, updateSettings: set } = useAppPick("settings", "updateSettings");
+  const { settings, updateSettings: set, activeProfile } = useAppPick("settings", "updateSettings", "activeProfile");
   return (
     <>
       <SectionHeader title="Home and appearance" description="How fIPTV looks, and what shows on Home." />
       <Group title="Look">
+        <Row id="fiptv-theme" label="Theme" hint="Farben der App für dieses Profil – auch auf Fire TV und Handy. Neon ist das bisherige Aussehen." scope="all" stack>
+          <div className="fiptv-theme-tiles" role="group" aria-label="Theme">
+            {FIPTV_THEMES.map((t) => <button key={t.id} type="button" className="fiptv-theme-tile" aria-pressed={(settings.fiptvTheme ?? "neon") === t.id}
+              style={{ background: t.bg }} onClick={() => set({ fiptvTheme: t.id })}>
+              <span className="bar"><b style={{ background: t.accent }} /><i /><i /><i /></span>
+              <span className="cards"><span style={{ background: t.panelHi }} /><span style={{ background: t.panel }} /><span style={{ background: t.panel }} /></span>
+              <span className="grad" style={{ background: `linear-gradient(90deg, ${t.accent}, ${t.accent2})` }} />
+              <strong>{t.name}</strong>
+            </button>)}
+          </div>
+        </Row>
+        <Row id="fiptv-icons" label="Symbolstil" hint="Aussehen der Symbole – frei mit jedem Theme kombinierbar." scope="all" stack>
+          <FiptvIconStylePicker value={fiptvIconStyle(settings.fiptvIconStyle, Boolean(kidsLevelOf(activeProfile)))} onChange={(v) => set({ fiptvIconStyle: v })} />
+        </Row>
         <Row id="accent" label="Accent color" scope="all">
           <Swatches label="Accent color" value={ACCENTS[settings.accentColor] ? settings.accentColor : "arctic"} onChange={(v) => set({ accentColor: v })}
             options={ACCENT_NAMES.map(([id, name]) => [id, name, ACCENTS[id]])} />
         </Row>
-        <Row id="fiptv-background" label="Hintergrundfarbe" hint="Gilt für dieses Profil – auch auf Fire TV und Handy." scope="all">
+        <Row id="fiptv-background" label="Hintergrundfarbe" hint="Nur beim Theme Neon. Gilt für dieses Profil – auch auf Fire TV und Handy." scope="all">
           <Swatches label="Hintergrundfarbe" value={settings.fiptvBackground ?? "default"} onChange={(v) => set({ fiptvBackground: v })}
             options={FIPTV_BACKGROUNDS.map(([id, name, color]) => [id, name, color])} />
         </Row>
