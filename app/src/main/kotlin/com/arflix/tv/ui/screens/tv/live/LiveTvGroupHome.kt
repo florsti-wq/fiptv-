@@ -277,14 +277,7 @@ private fun QuickAccessGrid(
                 onClick = onOpenAllChannels,
                 modifier = Modifier.weight(1f),
             )
-            QuickAccessTile(
-                title = stringResource(R.string.live_quick_sports),
-                subtitle = if (sportsCount > 0) stringResource(R.string.live_channels_count, sportsCount) else stringResource(R.string.live_sports_live_and_upcoming),
-                icon = Icons.Default.SportsSoccer,
-                iconTint = AccentGreen,
-                onClick = onOpenSports,
-                modifier = Modifier.weight(1f),
-            )
+            // fIPTV: Sport-Kachel entfernt – Sport gibt es im Sports-Hub
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

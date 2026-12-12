@@ -108,7 +108,7 @@ export function LiveTvScreen() {
   const [activeCategory, setActiveCategory] = useState(() => (liveStartView() === 2 ? "favorites" : "all"));
   const hasSportsAddons = addons.some(addon => sportsEventCatalogs(addon).length > 0);
   useEffect(() => {
-    if (hasSportsAddons && !settings.iptvPlaylists.length && !portals.length) setActiveCategory("sports");
+    // fIPTV: Sport-Bereich entfernt (Sports-Hub)
   }, [hasSportsAddons, settings.iptvPlaylists.length, portals.length]);
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
@@ -217,7 +217,7 @@ export function LiveTvScreen() {
       ...myGroups.map((g) => ({ id: CUSTOM_GROUP_PREFIX + g.id, label: g.name, custom: true, count: g.channelIds.length, favorite: false, hidden: false })),
       { id: "recent", label: "Recently Watched", custom: false, count: recentChannels.length, favorite: false, hidden: false },
       { id: "all", label: "All Channels", custom: false, count: channels.length, favorite: false, hidden: false },
-      { id: "sports", label: "Sports", custom: false, count: 0, favorite: false, hidden: false },
+      // fIPTV: kein Sport-Bereich im TV-Reiter – dafür gibt es den Sports-Hub
       ...groupRows
     ];
   }, [channels.length, favoriteChannels.length, recentChannels.length, favoriteGroups, groups, hiddenGroups, settings.groupOrder, settings.iptvSortOrder, groupNames, myGroups]);

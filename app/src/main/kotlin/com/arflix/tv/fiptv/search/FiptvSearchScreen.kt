@@ -155,6 +155,26 @@ fun FiptvSearchScreen(
             return@LazyColumn
         }
 
+        // fIPTV (Idee aus Haven): bester Treffer groß oben
+        bestHit(state)?.let { best ->
+            item(key = "best") {
+                BestHitCard(best) {
+                    when (best) {
+                        is BestHit.Catalog -> onOpenDetails(best.item.mediaType, best.item.id)
+                        is BestHit.Channel -> onTuneChannel(best.channel.id)
+                        is BestHit.Epg -> if (best.hit.live) onTuneChannel(best.hit.channel.id) else {
+                            val hit = best.hit
+                            val set = FiptvReminders.toggle(context, FiptvReminder(hit.channel.id, hit.channel.name, hit.program.title, hit.program.startUtcMillis, hit.program.endUtcMillis))
+                            Toast.makeText(context, if (set) "Gemerkt: ${hit.program.title} – Hinweis kommt kurz vorher" else "Erinnerung entfernt", Toast.LENGTH_SHORT).show()
+                        }
+                        is BestHit.Movie -> viewModel.prepareMovie(best.movie)?.let { (e, start) -> onPlay(e, start) }
+                        is BestHit.Series -> { FiptvSearchBridge.series = best.series; FiptvNav.open(FiptvNav.VOD) }
+                        is BestHit.Mediathek -> { FiptvSearchBridge.mediathek = best.item; FiptvNav.open(FiptvNav.MEDIATHEK) }
+                        is BestHit.Youtube -> { FiptvSearchBridge.youtube = best.video; FiptvNav.open(FiptvNav.YOUTUBE) }
+                    }
+                }
+            }
+        }
         section("Im TV-Programm", state.epg, com.arflix.tv.fiptv.FiptvIcons.OnTv) { hits ->
             items(hits, key = { "${it.channel.id}|${it.program.startUtcMillis}" }) { hit ->
                 val reminded = FiptvReminder.keyOf(hit.program.title, hit.program.startUtcMillis) in reminderKeys

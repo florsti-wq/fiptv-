@@ -2378,15 +2378,21 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
         currentPlaybackSpeed = exoPlayer.playbackParameters.speed
     }
 
+    // fIPTV: Intro überspringen, das dazulernt
+    val fiptvIntroKey = remember(mediaType, mediaId) { com.arflix.tv.fiptv.player.FiptvIntroLearn.key(mediaType, mediaId) }
+    com.arflix.tv.fiptv.player.FiptvIntroLearnEffect(fiptvIntroKey, "$mediaId:$seasonNumber:$episodeNumber", currentPosition, isPlaying,
+        seekInteraction.browsing, uiState.skipIntervals) { playerEngine.seekTo(it) }
     // Auto-skip intro & outro enforcement
     LaunchedEffect(currentPosition, uiState.activeSkipInterval, uiState.autoSkipIntro, uiState.autoSkipOutro, uiState.skipIntervalDismissed) {
         val skip = uiState.activeSkipInterval
         if (skip != null && !uiState.skipIntervalDismissed && isPlaying && !seekInteraction.browsing) {
             val isIntro = skip.type.lowercase() in listOf("intro", "op", "mixed-op", "recap")
             val isOutro = skip.type.lowercase() in listOf("outro", "ed", "mixed-ed")
-            if (isIntro && uiState.autoSkipIntro && currentPosition in skip.startMs..skip.endMs) {
+            val fiptvLearned = !uiState.autoSkipIntro && com.arflix.tv.fiptv.player.FiptvIntroLearn.auto(fiptvIntroKey)
+            if (isIntro && (uiState.autoSkipIntro || fiptvLearned) && currentPosition in skip.startMs..skip.endMs) {
                 playerEngine.seekTo((skip.endMs + 500L).coerceAtLeast(0L))
                 viewModel.dismissSkipInterval()
+                if (fiptvLearned) com.arflix.tv.fiptv.player.FiptvIntroLearn.markAuto(context, fiptvIntroKey, skip.endMs)
             } else if (isOutro && uiState.autoSkipOutro && currentPosition in skip.startMs..skip.endMs) {
                 playerEngine.seekTo((skip.endMs + 500L).coerceAtLeast(0L))
                 viewModel.dismissSkipInterval()
@@ -2403,6 +2409,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 if (commit) castManager.seekTo(interaction.targetMs)
             } else if (!playerReleased) {
                 if (commit) {
+                    com.arflix.tv.fiptv.player.FiptvIntroLearn.noteSeek(fiptvIntroKey, interaction.originMs, interaction.targetMs)
                     exoPlayer.seekTo(interaction.targetMs)
                     currentPosition = interaction.targetMs
                 }
@@ -4358,6 +4365,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 controlsVisible = showControls,
                 onSkip = {
                     val end = activeSkip?.endMs ?: return@SkipIntroButton
+                    if (com.arflix.tv.fiptv.player.FiptvIntroLearn.isIntro(activeSkip)) com.arflix.tv.fiptv.player.FiptvIntroLearn.noteButton(fiptvIntroKey)
                     exoPlayer.seekTo((end + 500L).coerceAtLeast(0L))
                     viewModel.dismissSkipInterval()
                 },
@@ -4526,6 +4534,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                     } else if (isCasting) {
                         castManager.seekTo(targetMs)
                     } else if (!playerReleased) {
+                        com.arflix.tv.fiptv.player.FiptvIntroLearn.noteSeek(fiptvIntroKey, currentPosition, targetMs)
                         playerEngine.seekTo(targetMs)
                     }
                 },
@@ -4567,6 +4576,7 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 },
                 onSkipIntro = {
                     val end = uiState.activeSkipInterval?.endMs
+                    if (end != null && com.arflix.tv.fiptv.player.FiptvIntroLearn.isIntro(uiState.activeSkipInterval)) com.arflix.tv.fiptv.player.FiptvIntroLearn.noteButton(fiptvIntroKey)
                     if (end != null) {
                         playerEngine.seekTo((end + 500L).coerceAtLeast(0L))
                         viewModel.dismissSkipInterval()

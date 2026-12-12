@@ -8,6 +8,7 @@ import { SkipForward, Play, X } from "lucide-react";
 import { fetchJson } from "./helpers";
 import type { ProviderPriorityConfig } from "@/lib/metadata/types";
 import { useTranslation } from "@/lib/i18n";
+import { introAuto, introKey, isIntroType, learnedIntro, markIntroAuto, noteIntroButton, noteIntroSeek } from "@/lib/fiptvIntroLearn";
 
 /** Skip intro / recap / credits and the "Up next" card. */
 export function useSkipAndUpNext({ booted, canAdvance, current, duration, ended, error, flashControls, item, liveTv, metadataPriority, nextCountdown, nextDismissed, onAdvance, selectedEpisode, setNextCountdown, setUpNextDismissed, stream, upNextDismissed, upNextShownRef, videoRef }: { booted: boolean; canAdvance: boolean; current: number; duration: number; ended: boolean; error: boolean; flashControls: () => void; item: MediaItem | null; liveTv: boolean; metadataPriority: ProviderPriorityConfig; nextCountdown: number | null; nextDismissed: RefObject<boolean>; onAdvance: () => Promise<boolean>; selectedEpisode: { season: number; episode: number; } | null; setNextCountdown: Dispatch<SetStateAction<number | null>>; setUpNextDismissed: Dispatch<SetStateAction<boolean>>; stream: StreamSource; upNextDismissed: boolean; upNextShownRef: RefObject<boolean>; videoRef: RefObject<HTMLVideoElement | null> }) {
@@ -25,12 +26,44 @@ export function useSkipAndUpNext({ booted, canAdvance, current, duration, ended,
     return () => controller.abort();
   }, [liveTv, item?.mediaType, item?.imdbId, episodeSeason, episodeNumber]);
   const activeSkip = !liveTv && booted && !error ? activeSkipSegment(skipSegments, current * 1000) : null;
+  // fIPTV: Intro überspringen, das dazulernt
+  const fiptvIntro = liveTv ? null : introKey(item);
+  const [learnedDone, setLearnedDone] = useState<string | null>(null);
+  const episodeKey = `${fiptvIntro}:${episodeSeason}:${episodeNumber}:${stream.url}`;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !fiptvIntro) return undefined;
+    let last = video.currentTime;
+    let before = last;
+    const onTime = () => { if (!video.seeking) last = video.currentTime; };
+    const onSeeking = () => { before = last; };
+    const onSeeked = () => { noteIntroSeek(fiptvIntro, before * 1000, video.currentTime * 1000); last = video.currentTime; };
+    video.addEventListener("timeupdate", onTime);
+    video.addEventListener("seeking", onSeeking);
+    video.addEventListener("seeked", onSeeked);
+    return () => { video.removeEventListener("timeupdate", onTime); video.removeEventListener("seeking", onSeeking); video.removeEventListener("seeked", onSeeked); };
+  }, [videoRef, fiptvIntro, episodeKey]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !fiptvIntro || !booted || error || video.paused || learnedDone === episodeKey || !introAuto(fiptvIntro)) return;
+    const pos = current * 1000;
+    const known = activeSkip && isIntroType(activeSkip.type) ? activeSkip : null;
+    const target = known ?? (skipSegments.some((s) => isIntroType(s.type)) ? null : learnedIntro(fiptvIntro));
+    if (!target) return;
+    if (pos >= target.startMs && pos < target.endMs - 3_000) {
+      setLearnedDone(episodeKey);
+      markIntroAuto(fiptvIntro, target.endMs);
+      video.currentTime = Math.min(video.duration || Infinity, target.endMs / 1000 + 0.5);
+      flashControls();
+    }
+  }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
   const [skipDismissedKey, setSkipDismissedKey] = useState<string | null>(null);
   const activeSkipKey = activeSkip ? `${activeSkip.type}:${activeSkip.startMs}` : null;
   const showSkip = Boolean(activeSkip) && activeSkipKey !== skipDismissedKey && !(isCreditsSegment(activeSkip!) && canAdvance);
   const skipNow = () => {
     const video = videoRef.current;
     if (!video || !activeSkip) return;
+    if (isIntroType(activeSkip.type)) noteIntroButton(fiptvIntro);
     video.currentTime = Math.min(video.duration || Infinity, activeSkip.endMs / 1000 + 0.5);
     setSkipDismissedKey(activeSkipKey);
     flashControls();

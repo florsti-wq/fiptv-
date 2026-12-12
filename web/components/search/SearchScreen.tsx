@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { bestHit, FiptvBestHit } from "./FiptvBestHit";
 import { Check, ChevronDown, History, LoaderCircle, RotateCw, Search, User, X } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 import { useAppPick } from '@/lib/store';
@@ -294,6 +295,7 @@ export function SearchScreen() {
           <button type="button" className="search-chip" onClick={() => setPerson(null)}><X size={16} aria-hidden />{translateUi('Close')}</button></div>
         {person.items === null ? skeleton : grid(kids.filter(person.items))}
       </section>}
+      {searching && (() => { const best = bestHit(visible.items, query); return best ? <FiptvBestHit item={best} onOpen={open} /> : null; })()}
       {searching && filters.type === 'all' ? <>
         {results.people.length > 0 && <section className="search-section">
           <h3>{translateUi('People')}</h3>

@@ -2137,7 +2137,7 @@ fun LiveTvScreen(
     LaunchedEffect(currentProfile?.id, selectedProviderId, hiddenGroupSet,
         restrictedGroupSet, state.snapshot.loadedAt, state.epgBackfillInProgress, sportsRefresh,
         sportsGuideCoverageBucket, guideClockMillis / 600_000L, sportsSelected) {
-        if (state.snapshot.loadedAt.toEpochMilli() <= 0L) return@LaunchedEffect
+        if (state.snapshot.loadedAt.toEpochMilli() <= 0L || !sportsSelected) return@LaunchedEffect
         val scanVersion = listOf(state.snapshot.loadedAt, state.epgBackfillInProgress, sportsRefresh,
             sportsGuideCoverageBucket, guideClockMillis / 600_000L)
         if (completedSportsScan == scanVersion && (!sportsSelected || sportsEvents.isNotEmpty())) return@LaunchedEffect

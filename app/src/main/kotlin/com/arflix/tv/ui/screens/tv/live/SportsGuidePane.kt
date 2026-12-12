@@ -91,31 +91,12 @@ internal const val SPORTS_CHANNEL_CATEGORY = "g-sports"
  * Applying this twice changes nothing.
  */
 internal fun LiveCategoryTree.withSportsDestination(): LiveCategoryTree {
-    val guide = LiveCategory(SPORTS_GUIDE_CATEGORY, "Sports", 0, CategoryIcon.Sport)
-    val withoutGuide = top.filterNot { it.id == SPORTS_GUIDE_CATEGORY }.map { category ->
-        if (category.id != "all") category
-        else category.copy(children = category.children.filterNot { it.id == SPORTS_GUIDE_CATEGORY })
-    }
-    val beside = withoutGuide.any { category ->
-        category.id == "all" && category.children.any { it.id == SPORTS_CHANNEL_CATEGORY }
-    }
-    if (!beside) {
-        // No sports channels to pair with, so keep it at the top level where the
-        // sports addons can still be reached.
-        val all = withoutGuide.indexOfFirst { it.id == "all" }
-        return copy(
-            top = if (all < 0) withoutGuide + guide
-            else withoutGuide.take(all + 1) + guide + withoutGuide.drop(all + 1),
-        )
-    }
+    // fIPTV: Sport gibt es im eigenen Sports-Hub – im TV-Reiter keinen Sport-Bereich mehr anzeigen.
+    // Die Sportsender selbst bleiben in ihren Gruppen.
     return copy(
-        top = withoutGuide.map { category ->
+        top = top.filterNot { it.id == SPORTS_GUIDE_CATEGORY }.map { category ->
             if (category.id != "all") category
-            else category.copy(
-                children = category.children.flatMap { child ->
-                    if (child.id != SPORTS_CHANNEL_CATEGORY) listOf(child) else listOf(guide, child)
-                },
-            )
+            else category.copy(children = category.children.filterNot { it.id == SPORTS_GUIDE_CATEGORY })
         },
     )
 }
