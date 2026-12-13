@@ -4,7 +4,7 @@ import { TrailerMix } from "./TrailerMix";
 import "./providerVod.css";
 
 import { ArrowLeft, Film, Loader2, Play, RefreshCw, Search, Star, Tv } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppPick } from "@/lib/store";
 import { ProgressLine, ResumeRow, resumeProgress, sourceFromResume, useResumeSync, useResumeVersion } from "@/components/fiptv/ResumeRow";
 import { isResumable, remainingMin } from "@/lib/fiptvResume";
@@ -59,6 +59,7 @@ export function ProviderVodScreen() {
   const [loading, setLoading] = useState<"categories" | "items" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const searchPrevCategory = useRef<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -216,7 +217,13 @@ export function ProviderVodScreen() {
         )}
         <label className="fvod-search">
           <Search size={16} aria-hidden />
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} placeholder={kind === "movies" ? "Filme suchen" : "Serien suchen"} aria-label="Suchen" />
+          <input value={query} onChange={(e) => {
+            // fIPTV: Suche immer in allen Kategorien (wie am Fire TV); beim Leeren zurück zur vorherigen Kategorie
+            const value = e.target.value;
+            if (value.trim().length >= 2 && categoryId !== ALL) { searchPrevCategory.current = categoryId; setCategoryId(ALL); }
+            if (!value.trim() && searchPrevCategory.current) { setCategoryId(searchPrevCategory.current); searchPrevCategory.current = null; }
+            setQuery(value); setLimit(PAGE);
+          }} placeholder={kind === "movies" ? "Filme suchen" : "Serien suchen"} aria-label="Suchen" />
         </label>
         <button type="button" className="fvod-icon" onClick={() => setReloadKey((k) => k + 1)} aria-label="Neu laden" title="Neu laden"><RefreshCw size={16} aria-hidden /></button>
       </div>
