@@ -922,7 +922,7 @@ class SettingsViewModel @Inject constructor(
 
             val subtitleAiEnabled = prefs[subtitleAiEnabledKey] ?: false
             val subtitleAiAutoSelect = prefs[subtitleAiAutoSelectKey] ?: false
-            val subtitleAiFindBestMatch = prefs[subtitleAiFindBestMatchKey] ?: false
+            val subtitleAiFindBestMatch = prefs[subtitleAiFindBestMatchKey] ?: true /* fIPTV: standardmäßig an */
             val subtitleHearingSync = prefs[subtitleHearingSyncKey] ?: !hearingLowMemory
             val subtitlePreloadEnabled = prefs[subtitlePreloadEnabledKey] ?: true
             val dolbyVisionCompatEnabled = prefs[dolbyVisionCompatKey] ?: true

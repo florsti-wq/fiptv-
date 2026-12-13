@@ -3817,6 +3817,8 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 if (event.type == KeyEventType.KeyDown) {
                     if (event.nativeKeyEvent.repeatCount > 0 &&
                         event.key in listOf(Key.Enter, Key.DirectionCenter, Key.MediaPlayPause)) return@onKeyEvent true
+                    // fIPTV: „Per Knopfdruck synchronisieren“ ist offen
+                    if (com.arflix.tv.fiptv.player.FiptvTapSync.isOpen && com.arflix.tv.fiptv.player.FiptvTapSync.onKey(event.key)) return@onKeyEvent true
                     // Fire TV / Bluetooth media remote keys. These must be handled at the
                     // top of the key handler so they work regardless of which overlay
                     // (error, menus, post-episode prompt) is currently visible. Previously
@@ -3970,7 +3972,14 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                                 true
                             }
                             Key.DirectionDown -> {
-                                subtitleSettingsRow = (subtitleSettingsRow + 1).coerceAtMost(2)
+                                subtitleSettingsRow = (subtitleSettingsRow + 1).coerceAtMost(3)
+                                true
+                            }
+                            Key.Enter, Key.DirectionCenter, Key.NumPadEnter -> {
+                                if (subtitleSettingsRow == 3) {
+                                    showSubtitleSettings = false
+                                    com.arflix.tv.fiptv.player.FiptvTapSync.request()
+                                }
                                 true
                             }
                             Key.DirectionLeft -> {
@@ -4498,6 +4507,8 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
         }
 
         // ARVIO Mobile Player Overlay (Phone & Tablet Touch Devices)
+        // fIPTV: „Per Knopfdruck synchronisieren“ (Fenster + Hinweis), TV und Handy
+        com.arflix.tv.fiptv.player.FiptvTapSyncHost(viewModel, { exoPlayer.currentPosition }, subtitleSyncOffsetMs, { subtitleSyncOffsetMs = it })
         if (isTouchDevice && !isInPipMode) {
             ArvioMobilePlayer(
                 uiState = uiState,
@@ -8067,6 +8078,21 @@ private fun PlayerSubtitleSettingsPanel(
             onClick = { onRowSelect(2) },
             onDecrease = onVerticalDecrease,
             onIncrease = onVerticalIncrease
+        )
+        // fIPTV: Satz hören → OK drücken
+        Text(
+            text = "Per Knopfdruck synchronisieren",
+            color = if (selectedRow == 3) accent else Color.White,
+            fontSize = 15.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (selectedRow == 3) Color.White.copy(alpha = 0.08f) else Color.Transparent, RoundedCornerShape(12.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onRowSelect(3); com.arflix.tv.fiptv.player.FiptvTapSync.request() }
+                )
+                .padding(horizontal = 12.dp, vertical = 12.dp)
         )
     }
 }

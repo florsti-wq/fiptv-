@@ -933,7 +933,7 @@ class PlayerViewModel @Inject constructor(
             // Load AI subtitle settings
             aiSubtitleEnabled = prefs[aiEnabledKey] ?: false
             aiSubtitleAutoSelect = prefs[aiAutoSelectKey] ?: false
-            aiFindBestMatchFirst = prefs[aiFindBestMatchKey] ?: false
+            aiFindBestMatchFirst = prefs[aiFindBestMatchKey] ?: true /* fIPTV: standardmäßig an */
             hearingSyncEnabled = prefs[hearingSyncKey] ?: hearingSyncDefault(context)
             subtitlePreloadEnabled = prefs[subtitlePreloadKey] ?: true
             aiApiKey = prefs[aiApiKeyKey] ?: ""
@@ -6343,6 +6343,31 @@ class PlayerViewModel @Inject constructor(
         audioSyncRaw = null
         audioSync?.stop()
         if (_uiState.value.isHearingSync) _uiState.value = _uiState.value.copy(isHearingSync = false)
+    }
+
+    // ── fIPTV: „Per Knopfdruck synchronisieren“ ──
+    /** Zeilen des gerade gezeigten (geladenen) Untertitels, mit den Zeiten der angezeigten Datei. */
+    suspend fun fiptvSelectedSubtitleCues(): List<SubtitleSyncMatcher.TimedCue>? {
+        val sub = _uiState.value.selectedSubtitle ?: return null
+        if (sub.isEmbedded || _uiState.value.isAiTranslating) return null
+        val raw = if (sub.url.startsWith("file:")) {
+            withContext(Dispatchers.IO) { runCatching { java.io.File(java.net.URI(sub.url)).readText() }.getOrNull() }
+        } else {
+            SubtitleSyncMatcher.loadRaw(sub.url, sub.lang)
+        } ?: return null
+        return withContext(Dispatchers.Default) { SubtitleSyncMatcher.parseCues(raw).sortedBy { it.startMs } }
+    }
+
+    /** Automatische Korrektur, die gerade auf dem gezeigten Untertitel liegt (ms). */
+    fun fiptvAutoSyncOffsetMs(): Long {
+        val state = _uiState.value
+        val sub = state.selectedSubtitle ?: return 0L
+        return if (state.autoSyncSubtitleKey == "${sub.provider}|${sub.id}") state.autoSync?.offsetMs ?: 0L else 0L
+    }
+
+    /** Der Nutzer synchronisiert selbst: Mithören beenden, damit es seine Wahl nicht wieder verschiebt. */
+    fun fiptvStopAutoSyncForManual() {
+        stopAudioSync()
     }
 
     /** The playhead, the duration and the selected audio format, from the player screen. */

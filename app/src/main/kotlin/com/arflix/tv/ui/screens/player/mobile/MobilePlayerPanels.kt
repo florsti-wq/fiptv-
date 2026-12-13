@@ -790,6 +790,7 @@ fun MobileSubtitlesSheet(
     ) {
         when {
             currentView == "subdelay" -> {
+Column {
                 DelayAdjusterContent(
                     title = stringResource(R.string.mplayer_subtitle_delay),
                     delayMs = subtitleDelayMs,
@@ -797,6 +798,19 @@ fun MobileSubtitlesSheet(
                     maxMs = MAX_SUBTITLE_OFFSET_MS,
                     onUpdateDelay = onUpdateSubtitleDelay
                 )
+                // fIPTV: Satz hören → antippen
+                androidx.compose.material3.Text(
+                    text = "Per Knopfdruck synchronisieren",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f))
+                        .clickable { onClose(); com.arflix.tv.fiptv.player.FiptvTapSync.request() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                )
+                }
             }
             currentView == "substyle" -> {
                 SubtitleSettingsContent(
