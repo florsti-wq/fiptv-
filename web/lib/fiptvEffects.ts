@@ -177,7 +177,7 @@ export function setDialogueLevel(v: number) {
   listeners.forEach((l) => l());
 }
 
-type NightChain = { ctx: AudioContext; source: MediaElementAudioSourceNode; nodes: AudioNode[] };
+type NightChain = { ctx: AudioContext; source: MediaElementAudioSourceNode; nodes: AudioNode[]; taps?: AudioNode[] };
 const nightChains = new WeakMap<HTMLVideoElement, NightChain>();
 
 /**
@@ -249,8 +249,62 @@ export function applyNightMode(video: HTMLVideoElement | null) {
       tail.connect(limit); tail = limit;
     }
     tail.connect(ctx.destination);
+    // fIPTV: Mithörer (z. B. Untertitel-Synchronisierung) nach dem Neuverschalten wieder anhängen
+    for (const tap of c.taps ?? []) { try { c.source.connect(tap); } catch { /* egal */ } }
     if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
   } catch { /* ignore */ }
+}
+
+/** Ton darf nur ausgewertet werden, wenn er nicht von fremden Servern ohne CORS kommt (sonst wäre er stumm). */
+function canTapAudio(video: HTMLVideoElement) {
+  const src = video.currentSrc;
+  if (!src) return false;
+  if (src.startsWith("blob:")) return true;
+  try { return new URL(src, window.location.href).origin === window.location.origin; } catch { return false; }
+}
+
+/**
+ * fIPTV: hängt einen Analysator an den Ton eines Videos, ohne den Ton zu verändern.
+ * Gibt null zurück, wenn das nicht sicher geht (fremde Quelle, Audio-Kontext nicht startbar).
+ */
+export async function tapVideoAudio(video: HTMLVideoElement): Promise<{ ctx: AudioContext; analyser: AnalyserNode; release: () => void } | null> {
+  if (typeof window === "undefined" || !canTapAudio(video)) return null;
+  let chain = nightChains.get(video);
+  if (!chain) {
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return null;
+    let ctx: AudioContext;
+    try { ctx = new Ctor(); } catch { return null; }
+    // Erst wenn der Kontext läuft, darf der Ton umgeleitet werden – sonst wäre das Video stumm.
+    if (ctx.state !== "running") {
+      await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => window.setTimeout(r, 1200))]);
+    }
+    if (ctx.state !== "running" || nightChains.get(video)) { void ctx.close().catch(() => undefined); chain = nightChains.get(video); if (!chain) return null; }
+    else {
+      try {
+        const source = ctx.createMediaElementSource(video);
+        source.connect(ctx.destination);
+        chain = { ctx, source, nodes: [] };
+        nightChains.set(video, chain);
+      } catch { void ctx.close().catch(() => undefined); return null; }
+    }
+  }
+  const c = chain;
+  try {
+    const analyser = c.ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.2;
+    c.source.connect(analyser);
+    c.taps = [...(c.taps ?? []), analyser];
+    return {
+      ctx: c.ctx,
+      analyser,
+      release: () => {
+        try { c.source.disconnect(analyser); } catch { /* egal */ }
+        c.taps = (c.taps ?? []).filter((t) => t !== analyser);
+      }
+    };
+  } catch { return null; }
 }
 
 // fIPTV: nach der Profilauswahl direkt mit dem letzten Sender starten

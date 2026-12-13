@@ -1,5 +1,6 @@
 // Part of the player overlay (see components/player/PlayerOverlay.tsx).
 import { X, Check, Minus, Plus } from "lucide-react";
+import { openTapSync } from "./FiptvSubSync";
 import { sourceFacts } from "@/components/details/SourcePicker";
 import { SourceRow } from "@/components/details/SourceRow";
 import { subtitleLanguageLabel, stepSubtitleDelay, type SubtitleGroup, type SubtitleLoadState } from "@/lib/playerSubtitles";
@@ -106,6 +107,7 @@ export function PlayerSidePanel({ liveTv = false, activePanel, activeSubtitle, a
                 {subtitleDelayMs !== (settings.subtitleOffsetMs ?? 0) ? (
                   <button type="button" className="player-delay-reset" onClick={() => changeSubtitleDelay(settings.subtitleOffsetMs ?? 0)}>{translateUi("Reset")}</button>
                 ) : null}
+                <button type="button" className="player-delay-reset fiptv-tapsync-open" onClick={() => { setActivePanel(null); openTapSync(); }}>Per Knopfdruck synchronisieren</button>
               </div>
               <button type="button" className={`player-panel-row ${activeSubtitle < 0 && !embeddedChoice ? "is-active" : ""}`} onClick={() => selectSubtitle(-1)}>
                 <span className="player-row-icon">{activeSubtitle < 0 && !embeddedChoice ? <Check size={17} /> : ""}</span>

@@ -311,6 +311,17 @@ export function positionSubtitleCues(track: TextTrack, line: number, offsetMs: n
   }
 }
 
+/** fIPTV: Zeiten der Untertitel-Zeilen, wie sie in der Datei stehen (ohne Verzögerung), sortiert. */
+export function cueFileSpans(track: TextTrack, currentDelayMs: number): { start: number; end: number; text: string }[] {
+  const shift = Number.isFinite(currentDelayMs) ? currentDelayMs / 1000 : 0;
+  return (Array.from(track.cues ?? []) as VTTCue[])
+    .map((cue) => {
+      const base = originalCueTimes.get(cue) ?? { start: cue.startTime - shift, end: cue.endTime - shift };
+      return { start: base.start, end: base.end, text: cue.text ?? "" };
+    })
+    .sort((a, b) => a.start - b.start);
+}
+
 // ---------- Presentation ----------
 
 // Display names. Matching and normalising go through lib/languages.ts (the

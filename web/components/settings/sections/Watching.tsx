@@ -2,6 +2,7 @@
 import { PICTURE_LABELS, SLEEP_CHOICES, cyclePicture, incognitoEnabled, liveStartView, pictureMode, setIncognito, setLiveStartView, setSleep, setTitleWords, sleepState, titleWords } from "@/lib/fiptvPlayerExtras";
 import { ExternalLink, Eye, EyeOff, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { setSubAutoSyncEnabled, subAutoSyncEnabled } from "@/lib/fiptvSubAutoSync";
 import { useTranslation } from "@/lib/i18n";
 import { CONTENT_LANGUAGE_OPTIONS } from "@/lib/i18n/languageOptions";
 import { languageCode, TRACK_LANGUAGES, trackLanguageName } from "@/lib/languages";
@@ -414,6 +415,7 @@ export function AiSubtitlesSection({ openSection }: { openSection: (id: string) 
           <Toggle label="Find best match" value={settings.aiFindBestMatch} onChange={(v) => set({ aiFindBestMatch: v })} />
         </Row>
       </Group>
+      <SubAutoSyncGroup />
     </>
   );
 }
@@ -492,4 +494,16 @@ function TitleWordsInput() {
   const [value, setValue] = useState(() => titleWords().join(", "));
   return <input className="settings-text-input" aria-label="Wörter aus Titeln entfernen" value={value} placeholder="z. B. DE:, [MULTI]"
     onChange={(e) => setValue(e.target.value)} onBlur={() => setTitleWords(value)} style={{ minWidth: 260, height: 36, borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "rgba(255,255,255,.06)", color: "#fff", padding: "0 10px" }} />;
+}
+
+/** fIPTV: Untertitel automatisch an den Ton anpassen (Windows/Web). */
+function SubAutoSyncGroup() {
+  const [on, setOn] = useState(() => subAutoSyncEnabled());
+  return (
+    <Group title="Untertitel synchronisieren">
+      <Row id="fiptv-sub-autosync" label="Automatisch an den Ton anpassen" hint="Misst beim Abspielen, wann gesprochen wird, und verschiebt geladene Untertitel, wenn sie daneben liegen. Mit Rückgängig-Knopf. Im Player gibt es außerdem „Per Knopfdruck synchronisieren“." scope="all">
+        <Toggle label="Automatisch an den Ton anpassen" value={on} onChange={(v) => { setSubAutoSyncEnabled(v); setOn(v); }} />
+      </Row>
+    </Group>
+  );
 }

@@ -1203,3 +1203,29 @@
 .fiptv-sleep-warning button{height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-weight:600;cursor:pointer}
 .fiptv-sleep-warning button.primary-choice{background:#ff3b30;border-color:#ff3b30}
 .fiptv-sleep-warning button:hover,.fiptv-sleep-warning button:focus-visible{background:#fff;color:#0b0b0d;outline:none}
+
+/* fIPTV: Untertitel synchronisieren */
+.fiptv-tapsync {
+  position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 60;
+  width: min(640px, calc(100% - 32px)); padding: 18px 22px; border-radius: 18px;
+  background: rgba(0, 0, 0, 0.88); border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff; text-align: center; display: grid; gap: 10px;
+}
+.fiptv-tapsync strong { font-size: 18px; }
+.fiptv-tapsync p { margin: 0; }
+.fiptv-tapsync-hint { color: rgba(255, 255, 255, 0.7); font-size: 14px; }
+.fiptv-tapsync-line { font-size: 20px; font-weight: 600; }
+.fiptv-tapsync-next { color: rgba(255, 255, 255, 0.45); font-size: 13px; }
+.fiptv-tapsync-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.fiptv-tapsync-buttons button, .fiptv-subsync-note button {
+  border: 0; border-radius: 999px; padding: 8px 14px; font-weight: 600; cursor: pointer;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+.fiptv-tapsync-buttons button.is-primary { background: #fff; color: #000; }
+.fiptv-tapsync-buttons button:focus-visible, .fiptv-subsync-note button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fiptv-subsync-note {
+  position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 59;
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 18px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.82); color: #fff; font-size: 14px;
+}
+.fiptv-tapsync-open { margin-top: 6px; }

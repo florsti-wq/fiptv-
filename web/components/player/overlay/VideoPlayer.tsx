@@ -1,5 +1,6 @@
 // Part of the player overlay (see components/player/PlayerOverlay.tsx).
 import { livePauseEnabled } from "@/lib/fiptvEffects";
+import { FiptvSubSync } from "./FiptvSubSync";
 import { reportEvent, reportStream, watchVideo } from "@/lib/fiptvStreamReport";
 import type { MediaItem, StreamSource, AppSettings, InstalledAddon } from "@/lib/types";
 import { useTranslation } from "@/lib/i18n";
@@ -1047,6 +1048,8 @@ export function VideoPlayer({
       <PlayerEndScreen item={item} onClose={onClose} onOpenDetails={onOpenDetails} showEndScreen={showEndScreen} title={title} togglePlay={togglePlay} />
 
       <PlayerTopBar airPlayAllowed={airPlayAllowed} airPlayAvailable={airPlayAvailable} airPlayBlockedReason={airPlayBlockedReason} mediaMeta={mediaMeta} onClose={onClose} onToast={onToast} pauseOverview={pauseOverview} pipActive={pipActive} pipAvailable={pipAvailable} playing={playing} stream={stream} title={title} togglePip={togglePip} videoRef={videoRef} />
+
+      <FiptvSubSync videoRef={videoRef} track={subtitleState.track} liveTv={liveTv} syncKey={`${item?.mediaType ?? ""}:${item?.id ?? ""}:${stream.subtitles?.[activeSubtitle]?.url ?? activeSubtitle}`} delayMs={subtitleDelayMs} changeDelay={changeSubtitleDelay} />
 
       <PlayerSidePanel liveTv={liveTv} activePanel={activePanel} activeSubtitle={activeSubtitle} aiAvailable={aiAvailable} aiError={aiError} aiSubsActive={aiSubsActive} aiTargetName={aiTargetName} aiTranslating={aiTranslating} audioProbeState={audioProbeState} bufferAheadSec={bufferAheadSec} buffering={buffering} changeSubtitleDelay={changeSubtitleDelay} copyUrl={copyUrl} embeddedChoice={embeddedChoice} embeddedTracks={embeddedTracks} error={error} externalOptions={externalOptions} onSelectStream={onSelectStream} onToast={onToast} openExternalOption={openExternalOption} playbackRate={playbackRate} probeAudioTracks={probeAudioTracks} remuxAudioIndex={remuxAudioIndex} remuxTracks={remuxTracks} selectEmbedded={selectEmbedded} selectSubtitle={selectSubtitle} setActivePanel={setActivePanel} setAiSubsActive={setAiSubsActive} setPlaybackRate={setPlaybackRate} setSubtitleRetry={setSubtitleRetry} settings={settings} sourceGroups={sourceGroups} stream={stream} subtitleDelayMs={subtitleDelayMs} subtitleGroups={subtitleGroups} subtitleState={subtitleState} switchRemuxAudio={switchRemuxAudio} transportRef={transportRef} transportTracks={transportTracks} updateSettings={updateSettings} videoRef={videoRef} />
 
