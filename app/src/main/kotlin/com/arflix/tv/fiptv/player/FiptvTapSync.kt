@@ -46,7 +46,7 @@ object FiptvTapSync {
     fun request() { requests.value = requests.value + 1 }
 
     var isOpen by mutableStateOf(false)
-        private set
+        internal set
     internal var loading by mutableStateOf(false)
     internal var message by mutableStateOf<String?>(null)
     internal var cues by mutableStateOf<List<SubtitleSyncMatcher.TimedCue>>(emptyList())
