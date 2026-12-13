@@ -34,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.border
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +86,8 @@ fun VodScreen(
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
 
     BackHandler(enabled = state.openSeries != null) { viewModel.closeSeries() }
+    // fIPTV: Zurück leert zuerst die VOD-Suche
+    BackHandler(enabled = state.openSeries == null && state.query.isNotEmpty()) { viewModel.setQuery("") }
 
     Row(
         modifier = Modifier
@@ -96,6 +101,9 @@ fun VodScreen(
                 Pill("Filme", !state.series, { viewModel.setSeries(false) }, Modifier.focusRequester(firstFocus))
                 Pill("Serien", state.series, { viewModel.setSeries(true) })
             }
+            Spacer(Modifier.height(8.dp))
+            // fIPTV: Suche nur im VOD-Bereich (Filme bzw. Serien des Anbieters, alle Kategorien)
+            VodSearchField(state.query, if (state.series) "Serien suchen" else "Filme suchen", { viewModel.setQuery(it) }, { viewModel.setQuery(state.query, immediate = true) })
             Spacer(Modifier.height(8.dp))
             // fIPTV (wie mtivi): Trailer nach Stimmung
             Pill("🎬 Trailer-Mix", false, { com.arflix.tv.fiptv.FiptvTrailerMixBus.open = true })
@@ -156,6 +164,20 @@ fun VodScreen(
                     progressOf = { ep -> viewModel.episodeProgress(ep) },
                     resumeChanges = resumeChanges,
                 )
+                state.searchActive && state.searching -> Message("Suche läuft …")
+                state.searchActive && state.series && state.foundSeries.isEmpty() -> Message("Keine Serie gefunden für „${state.query.trim()}“.")
+                state.searchActive && !state.series && state.foundMovies.isEmpty() -> Message("Kein Film gefunden für „${state.query.trim()}“.")
+                state.searchActive && state.series -> PosterGrid(state.foundSeries.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
+                    val s = state.foundSeries[idx]
+                    val tmdb = s.tmdbId
+                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.TV, tmdb) else viewModel.openSeries(s)
+                }
+                state.searchActive -> PosterGrid(state.foundMovies.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
+                    val m = state.foundMovies[idx]
+                    val tmdb = m.tmdbId
+                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.MOVIE, tmdb)
+                    else viewModel.prepareMovie(m)?.let { (e, start) -> onPlay(e, start) }
+                }
                 state.error != null -> Message("${state.error}")
                 state.loading -> Message("Wird geladen …")
                 state.series && state.seriesList.isEmpty() -> Message("Keine Serien in dieser Kategorie.")
@@ -364,6 +386,34 @@ private fun Pill(label: String, selected: Boolean, onClick: () -> Unit, modifier
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        )
+    }
+}
+
+
+@Composable
+private fun VodSearchField(query: String, hint: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clip(RoundedCornerShape(21.dp))
+            .background(Color.White.copy(alpha = if (focused) 0.18f else 0.08f))
+            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(21.dp))
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (query.isEmpty()) Text("⌕  $hint", color = Muted, fontSize = 14.sp)
+        androidx.compose.foundation.text.BasicTextField(
+            value = query,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         )
     }
 }
