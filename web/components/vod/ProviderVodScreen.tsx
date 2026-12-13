@@ -220,7 +220,7 @@ export function ProviderVodScreen() {
           <input value={query} onChange={(e) => {
             // fIPTV: Suche immer in allen Kategorien (wie am Fire TV); beim Leeren zurück zur vorherigen Kategorie
             const value = e.target.value;
-            if (value.trim().length >= 2 && categoryId !== ALL) { searchPrevCategory.current = categoryId; setCategoryId(ALL); }
+            if (value.trim().length >= 2 && categoryId !== ALL) { searchPrevCategory.current = categoryId ?? null; setCategoryId(ALL); }
             if (!value.trim() && searchPrevCategory.current) { setCategoryId(searchPrevCategory.current); searchPrevCategory.current = null; }
             setQuery(value); setLimit(PAGE);
           }} placeholder={kind === "movies" ? "Filme suchen" : "Serien suchen"} aria-label="Suchen" />
