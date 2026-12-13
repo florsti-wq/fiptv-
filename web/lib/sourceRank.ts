@@ -1,6 +1,7 @@
 import { isUncachedDebridStream, parseDebridStream } from "./debrid";
 import { audioDecodableForDevice, isBrowserPlayableStream, isDirectPlayableStream, playbackPlan, videoDecodableForDevice, type PlaybackPlan } from "./streamCompatibility";
 import type { StreamSource } from "./types";
+import { vodPreferRank } from "./fiptvVodPrefer";
 
 // Shared source ranking — the details source picker, the in-player source
 // panel, and the auto-hop fallback must all agree on what "the next best
@@ -169,7 +170,8 @@ const METHOD_RANK: Record<PlaybackPlan["method"], number> = { direct: 0, remux: 
  * next source" means the same thing everywhere.
  */
 export function compareForBrowser(a: StreamSource, b: StreamSource, planOf: PlanOf = playbackPlan) {
-  return METHOD_RANK[planOf(a).method] - METHOD_RANK[planOf(b).method]
+  return vodPreferRank(a) - vodPreferRank(b)
+    || METHOD_RANK[planOf(a).method] - METHOD_RANK[planOf(b).method]
     || sourcePickerScore(b, "browser") - sourcePickerScore(a, "browser");
 }
 
@@ -189,7 +191,7 @@ export function groupSourcesForPlayback(streams: StreamSource[], planOf: PlanOf 
     else external.push(stream);
   }
   here.sort((a, b) => compareForBrowser(a, b, planOf));
-  external.sort((a, b) => sourcePickerScore(b, "external") - sourcePickerScore(a, "external"));
+  external.sort((a, b) => vodPreferRank(a) - vodPreferRank(b) || sourcePickerScore(b, "external") - sourcePickerScore(a, "external"));
   return { here, external };
 }
 

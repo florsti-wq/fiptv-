@@ -170,12 +170,12 @@ fun VodScreen(
                 state.searchActive && state.series -> PosterGrid(state.foundSeries.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
                     val s = state.foundSeries[idx]
                     val tmdb = s.tmdbId
-                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.TV, tmdb) else viewModel.openSeries(s)
+                    if (tmdb != null && tmdb > 0) { com.arflix.tv.fiptv.vod.FiptvVodPrefer.mark(tmdb); onOpenDetails(com.arflix.tv.data.model.MediaType.TV, tmdb) } else viewModel.openSeries(s)
                 }
                 state.searchActive -> PosterGrid(state.foundMovies.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
                     val m = state.foundMovies[idx]
                     val tmdb = m.tmdbId
-                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.MOVIE, tmdb)
+                    if (tmdb != null && tmdb > 0) { com.arflix.tv.fiptv.vod.FiptvVodPrefer.mark(tmdb); onOpenDetails(com.arflix.tv.data.model.MediaType.MOVIE, tmdb) }
                     else viewModel.prepareMovie(m)?.let { (e, start) -> onPlay(e, start) }
                 }
                 state.error != null -> Message("${state.error}")
@@ -185,12 +185,12 @@ fun VodScreen(
                 state.series -> PosterGrid(state.seriesList.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
                     val s = state.seriesList[idx]
                     val tmdb = s.tmdbId
-                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.TV, tmdb) else viewModel.openSeries(s)
+                    if (tmdb != null && tmdb > 0) { com.arflix.tv.fiptv.vod.FiptvVodPrefer.mark(tmdb); onOpenDetails(com.arflix.tv.data.model.MediaType.TV, tmdb) } else viewModel.openSeries(s)
                 }
                 else -> PosterGrid(state.movies.map { PosterData(it.id, it.name, it.poster, it.rating) }) { idx ->
                     val m = state.movies[idx]
                     val tmdb = m.tmdbId
-                    if (tmdb != null && tmdb > 0) onOpenDetails(com.arflix.tv.data.model.MediaType.MOVIE, tmdb)
+                    if (tmdb != null && tmdb > 0) { com.arflix.tv.fiptv.vod.FiptvVodPrefer.mark(tmdb); onOpenDetails(com.arflix.tv.data.model.MediaType.MOVIE, tmdb) }
                     else viewModel.prepareMovie(m)?.let { (e, start) -> onPlay(e, start) }
                 }
             }

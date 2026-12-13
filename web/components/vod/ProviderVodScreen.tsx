@@ -5,6 +5,7 @@ import "./providerVod.css";
 
 import { ArrowLeft, Film, Loader2, Play, RefreshCw, Search, Star, Tv } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { markVodPrefer } from "@/lib/fiptvVodPrefer";
 import { useAppPick } from "@/lib/store";
 import { ProgressLine, ResumeRow, resumeProgress, sourceFromResume, useResumeSync, useResumeVersion } from "@/components/fiptv/ResumeRow";
 import { isResumable, remainingMin } from "@/lib/fiptvResume";
@@ -123,6 +124,7 @@ export function ProviderVodScreen() {
   const activate = (item: VodItem) => {
     if (!provider) return;
     if (item.tmdb) {
+      markVodPrefer(item.tmdb);
       void openDetails({ id: item.tmdb, title: item.name, mediaType: item.kind === "movies" ? "movie" : "tv", image: item.poster, year: item.year });
       return;
     }

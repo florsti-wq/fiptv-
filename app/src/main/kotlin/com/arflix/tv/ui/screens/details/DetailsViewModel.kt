@@ -518,6 +518,7 @@ class DetailsViewModel @Inject constructor(
 
     fun loadDetails(mediaType: MediaType, mediaId: Int, initialSeason: Int? = null, initialEpisode: Int? = null) {
         resumeRefreshJob?.cancel()
+        com.arflix.tv.fiptv.vod.FiptvVodPrefer.enter(mediaId)
         currentMediaType = mediaType
         currentMediaId = mediaId
         animeSeasonStructure = null
@@ -1718,7 +1719,9 @@ class DetailsViewModel @Inject constructor(
     }
 
     private fun sortPlayableStreamsFirst(streams: List<StreamSource>): List<StreamSource> {
-        return streams.sortedBy { (if (isPendingDebridStream(it)) 1 else 0) + (if (com.arflix.tv.fiptv.FiptvDiscImage.isUnplayable(it)) 2 else 0) }
+        return streams.sortedBy { (if (isPendingDebridStream(it)) 1 else 0) + (if (com.arflix.tv.fiptv.FiptvDiscImage.isUnplayable(it)) 4 else 0) +
+            // fIPTV: aus dem VOD-Reiter geöffnet → IPTV-Quelle zuerst, Stremio als Ausweichmöglichkeit
+            2 * com.arflix.tv.fiptv.vod.FiptvVodPrefer.rank(currentMediaId, it.addonId) }
     }
 
     /**

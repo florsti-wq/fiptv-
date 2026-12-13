@@ -2979,6 +2979,7 @@ class PlayerViewModel @Inject constructor(
     ): List<StreamSource> {
         return streams.sortedWith(
             compareBy<StreamSource> { if (com.arflix.tv.fiptv.FiptvDiscImage.isUnplayable(it)) 1 else 0 }
+                .thenBy { com.arflix.tv.fiptv.vod.FiptvVodPrefer.rank(currentMediaId, it.addonId) }
                 .thenBy { streamRepository.getPlaybackHostHealthPenalty(it) }
                 .thenBy { addonOrderIndex(it) }
                 .thenByDescending { qualityScoreForAutoPlay(it) }
@@ -3013,6 +3014,7 @@ class PlayerViewModel @Inject constructor(
                 // Streams stay grouped by addon order; within a group, self-ordered addons keep
                 // their original (arrival) order while everything else gets the quality sort.
                 compareBy<IndexedValue<StreamSource>> { if (com.arflix.tv.fiptv.FiptvDiscImage.isUnplayable(it.value)) 1 else 0 }
+                    .thenBy { com.arflix.tv.fiptv.vod.FiptvVodPrefer.rank(currentMediaId, it.value.addonId) }
                     .thenBy { addonOrderIndex(it.value) }
                     .then { a, b ->
                         if (keepsOwnStreamOrder(a.value) && keepsOwnStreamOrder(b.value)) {

@@ -30,10 +30,12 @@ import { EpisodeCard } from "./EpisodeCard";
 import { loadDetails, loadReviews, loadSeasonEpisodes } from "./detailsLoaders";
 import { buildDetailMeta, cleanReviewText, formatDate } from "./detailsText";
 import { SourcePickerModal, useCompactSources } from "./SourcePicker";
+import { enterVodPrefer } from "@/lib/fiptvVodPrefer";
 
 export function DetailsDrawer() {
   const { selected: item } = useAppPick("selected");
   if (!item) return null;
+  enterVodPrefer(item.id);
   return <DetailsView key={`${item.mediaType}-${item.id}`} item={item} />;
 }
 
