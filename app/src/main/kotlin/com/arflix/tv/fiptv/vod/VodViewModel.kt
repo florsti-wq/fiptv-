@@ -116,7 +116,7 @@ class VodViewModel @Inject constructor(
                     val all = allSeries?.takeIf { it.first == accountKey }?.second
                         ?: c.series(null).also { allSeries = accountKey to it }
                     val hits = withContext(Dispatchers.Default) {
-                        all.filter { s -> ensureActive(); val n = com.arflix.tv.fiptv.search.normalizeForSearch(s.name); words.all { n.contains(it) } }.take(300)
+                        all.filter { s -> ensureActive(); val n = com.arflix.tv.fiptv.search.normalizeForSearch(s.name); words.all { n.contains(it) } }.distinctBy { it.id }.take(300)
                     }
                     _state.update { it.copy(foundSeries = hits, foundMovies = emptyList(), searching = false) }
                 } else {
@@ -124,7 +124,7 @@ class VodViewModel @Inject constructor(
                         ?: c.movies(null).also { allMovies = accountKey to it }
                     val hits = withContext(Dispatchers.Default) {
                         all.filter { m -> ensureActive(); val n = com.arflix.tv.fiptv.search.normalizeForSearch(m.name); words.all { n.contains(it) } }
-                            .sortedByDescending { it.added }.take(300)
+                            .distinctBy { it.id }.sortedByDescending { it.added }.take(300)
                     }
                     _state.update { it.copy(foundMovies = hits, foundSeries = emptyList(), searching = false) }
                 }

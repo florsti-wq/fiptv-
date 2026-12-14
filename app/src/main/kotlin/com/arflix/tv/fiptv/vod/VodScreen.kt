@@ -126,7 +126,7 @@ fun VodScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                items(state.categories, key = { it.id }) { c ->
+                itemsIndexed(state.categories, key = { i, c -> "${c.id}#$i" }) { _, c ->
                     CategoryRow(c.name, c.id == state.categoryId) { viewModel.selectCategory(c.id) }
                 }
             }
@@ -220,7 +220,7 @@ private fun PosterGrid(items: List<PosterData>, onClick: (Int) -> Unit) {
         contentPadding = PaddingValues(bottom = 32.dp, top = 4.dp, end = 4.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(items.size, key = { items[it].id }) { i ->
+        items(items.size, key = { "${items[it].id}#$it" }) { i -> // fIPTV: Anbieter liefern manche IDs doppelt
             val p = items[i]
             Column {
                 Surface(
@@ -303,7 +303,7 @@ private fun EpisodesPanel(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
-                items(state.seasonEpisodes, key = { it.id }) { ep ->
+                itemsIndexed(state.seasonEpisodes, key = { i, ep -> "${ep.id}#$i" }) { _, ep ->
                     val progress = remember(ep.id, resumeChanges) { progressOf(ep) }
                     Surface(
                         onClick = { onPlay(ep) },
