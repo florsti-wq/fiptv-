@@ -33,6 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.border
@@ -391,29 +395,71 @@ private fun Pill(label: String, selected: Boolean, onClick: () -> Unit, modifier
 }
 
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun VodSearchField(query: String, hint: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
-    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .clip(RoundedCornerShape(21.dp))
-            .background(Color.White.copy(alpha = if (focused) 0.18f else 0.08f))
-            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(21.dp))
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (query.isEmpty()) Text("⌕  $hint", color = Muted, fontSize = 14.sp)
-        androidx.compose.foundation.text.BasicTextField(
-            value = query,
-            onValueChange = onChange,
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-        )
+    // fIPTV: Die Tastatur öffnet erst nach OK – sonst bleibt man beim Nach-unten-Gehen im Feld hängen.
+    var editing by remember { mutableStateOf(false) }
+    var wasEditing by remember { mutableStateOf(false) }
+    val fieldFocus = remember { FocusRequester() }
+    val buttonFocus = remember { FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val stopEditing = {
+        keyboard?.hide()
+        editing = false
+    }
+    if (editing) {
+        val gotFocus = remember { booleanArrayOf(false) }
+        LaunchedEffect(Unit) {
+            runCatching { fieldFocus.requestFocus() }
+            keyboard?.show()
+        }
+        Box(
+            Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(21.dp))
+                .background(Color.White.copy(alpha = 0.18f))
+                .border(2.dp, Color.White, RoundedCornerShape(21.dp))
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (query.isEmpty()) Text("⌕  $hint", color = Muted, fontSize = 14.sp)
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch(); stopEditing() }),
+                modifier = Modifier.fillMaxWidth()
+                    .focusRequester(fieldFocus)
+                    .onFocusChanged { if (it.isFocused) gotFocus[0] = true else if (gotFocus[0] && editing) editing = false }
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key in listOf(
+                                androidx.compose.ui.input.key.Key.DirectionDown,
+                                androidx.compose.ui.input.key.Key.DirectionUp,
+                                androidx.compose.ui.input.key.Key.Back,
+                            )) { stopEditing(); true } else false
+                    },
+            )
+        }
+    } else {
+        LaunchedEffect(Unit) { if (wasEditing) runCatching { buttonFocus.requestFocus() } }
+        val open = { wasEditing = true; editing = true }
+        Surface(
+            onClick = open,
+            modifier = Modifier.fillMaxWidth().height(42.dp).focusRequester(buttonFocus).then(Modifier.fiptvTap(open)),
+            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(21.dp)),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.White.copy(alpha = 0.08f),
+                contentColor = Color.White,
+                focusedContainerColor = Color.White,
+                focusedContentColor = Color.Black,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        ) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                Text(if (query.isEmpty()) "⌕  $hint" else "⌕  $query", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
