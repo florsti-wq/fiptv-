@@ -176,6 +176,8 @@ private const val LargeListMemoryFavoriteGuideLimit = 256
 internal const val IPTV_GROUP_ORDER_SCHEMA = 3
 internal const val MAX_IPTV_PLAYLISTS = 10
 
+private const val CacheDescriptionChars = 200
+
 internal fun normalizeIptvSortOrder(value: String?): String = when (value?.trim()?.lowercase()) {
     "number" -> "number"
     "name" -> "name"
@@ -1084,6 +1086,8 @@ class IptvRepository @Inject constructor(
     private val cacheUpcomingProgramLimit = 48
     private val cacheRecentProgramLimit = 1
     private val cacheCatchupRecentProgramLimit = 96
+    /** Upcoming/recent programmes per channel that keep their description in the warm cache. */
+    private val cacheDescribedProgramLimit = 12
     private val catchupRecentProgramLimit = IptvGuideHistory.MAX_PROGRAMS
     private val catchupProbeCandidateLimit = 3
     private val xtreamVodCacheMs = 6 * 60 * 60_000L
@@ -3745,7 +3749,13 @@ class IptvRepository @Inject constructor(
                 if (guideCache != null) {
                     cachedNowNext = ConcurrentHashMap(guideCache.nowNext)
                     cachedEpgAt = guideCache.loadedAtEpochMs
-                    persistEpgIndexChannels(config, guideCache.nowNext, cachedEpgAt)
+                    // The JSON warm cache is a slimmed copy of the guide (few descriptions,
+                    // short history). Only seed the SQLite index from it when the index is
+                    // empty; otherwise it would overwrite the full rows written by the last
+                    // EPG fetch and the info bar loses its programme descriptions.
+                    if (countIndexedGuidePrograms() == 0) {
+                        persistEpgIndexChannels(config, guideCache.nowNext, cachedEpgAt)
+                    }
                     val indexedChannels = countIndexedGuideChannels()
                     val indexedPrograms = countIndexedGuidePrograms()
                     AppLogger.d(
@@ -12129,18 +12139,23 @@ class IptvRepository @Inject constructor(
                     } else {
                         cacheRecentProgramLimit
                     }
+                    val recentKept = value.recent.takeLast(recentLimit)
                     channelId to IptvNowNext(
-                        now = value.now?.compactForCache(),
-                        next = value.next?.compactForCache(),
-                        later = value.later?.compactForCache(),
+                        now = value.now?.compactForCache(keepDescription = true),
+                        next = value.next?.compactForCache(keepDescription = true),
+                        later = value.later?.compactForCache(keepDescription = true),
                         upcoming = value.upcoming
                             .asSequence()
-                            .map { it.compactForCache() }
                             .take(cacheUpcomingProgramLimit)
+                            .mapIndexed { index, program ->
+                                program.compactForCache(keepDescription = index < cacheDescribedProgramLimit)
+                            }
                             .toList(),
-                        recent = value.recent
-                            .takeLast(recentLimit)
-                            .map { it.compactForCache() }
+                        recent = recentKept.mapIndexed { index, program ->
+                            program.compactForCache(
+                                keepDescription = index >= recentKept.size - cacheDescribedProgramLimit
+                            )
+                        }
                     )
                 }
             val payload = IptvCachePayload(
@@ -12360,10 +12375,17 @@ class IptvRepository @Inject constructor(
             .forEach { discoveredM3uEpgUrls.add(it) }
     }
 
-    private fun IptvProgram.compactForCache(): IptvProgram =
+    private fun IptvProgram.compactForCache(keepDescription: Boolean): IptvProgram =
         IptvProgram(
             title = title,
-            description = null,
+            // Descriptions are what the info bar and guide header show after a restart,
+            // so keep them (trimmed) for the programmes around now; far-off ones stay
+            // bare to keep the warm cache small.
+            description = if (keepDescription) {
+                description?.trim()?.take(CacheDescriptionChars)?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            },
             startUtcMillis = startUtcMillis,
             endUtcMillis = endUtcMillis
         )

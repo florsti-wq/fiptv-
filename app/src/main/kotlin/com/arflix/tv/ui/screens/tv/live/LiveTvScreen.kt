@@ -4474,6 +4474,7 @@ fun LiveTvScreen(
         FiptvFavoriteNumbers.matchCount(channelNumberBuffer, favoriteOrderIds, allDisplayChannels)
     }
 
+    val longBack = rememberLiveLongBack()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -4481,6 +4482,7 @@ fun LiveTvScreen(
             .then(
                 if (!isTouchDevice) {
                     Modifier.onPreviewKeyEvent { event ->
+                        if (longBack.onKeyEvent(event)) return@onPreviewKeyEvent true
                         // The channel menu is a non-focusable Popup, so the focused channel
                         // row still receives keys. Handle it here at the outermost preview
                         // node and swallow everything — including KeyUp — while it is open,
@@ -6049,6 +6051,24 @@ fun LiveTvScreen(
             )
             }
         }
+        // ARVIO 2.6: lang Zurück = Vollbild <-> Mini-Player
+        LiveLongBackRegistration(
+            gesture = longBack,
+            armed = !isTouchDevice && playingChannel != null && !searchOpen && channelMenu == null &&
+                    variantPickerChannel == null && !fullscreenGuideOpen && !quickZapOpen &&
+                    liveAccountBusy == null && sourcesChannel == null && !subtitlePickerOpen &&
+                    currentMode != LiveTvStartup.LiveTvMode.GroupHome &&
+                    (isFullScreen || !sportsSelected),
+            onLongPress = {
+                if (isFullScreen) {
+                    returnToCallerOnFullscreenExit = false
+                    hudEngaged = false
+                    exitFullScreenPlayback()
+                } else {
+                    openFullScreenPlayer()
+                }
+            },
+        )
     }
 }
 
