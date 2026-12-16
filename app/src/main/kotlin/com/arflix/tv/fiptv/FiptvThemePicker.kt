@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,16 +50,35 @@ fun FiptvThemePickerDialog() {
             Modifier.width(860.dp).background(FiptvTheme.current.panel, RoundedCornerShape(18.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(if (open == "theme") "Theme" else "Symbolstil", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(when (open) { "theme" -> "Theme"; "banner" -> "Banner „Für dich“"; else -> "Symbolstil" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (open == "theme") "Farben der App für dieses Profil. Wirkt sofort und auf allen Geräten."
-                else "Aussehen der Symbole in der App. Frei mit jedem Theme kombinierbar.",
+                when (open) {
+                    "theme" -> "Farben der App für dieses Profil. Wirkt sofort und auf allen Geräten."
+                    "banner" -> "Was das Banner oben auf der Karten-Startseite zeigt. Mit ◀ ▶ blätterst du durch die Seiten. OK schaltet eine Art an oder aus."
+                    else -> "Aussehen der Symbole in der App. Frei mit jedem Theme kombinierbar."
+                },
                 color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp,
             )
             val first = remember { FocusRequester() }
             LaunchedEffect(open) { runCatching { first.requestFocus() } }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (open == "theme") {
+                if (open == "banner") {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    items(FiptvBanner.Kind.entries.toList(), key = { it.id }) { kind ->
+                        val on = FiptvBanner.isOn(kind)
+                        Tile(on, if (kind.ordinal == 0) Modifier.focusRequester(first) else Modifier, onClick = {
+                            FiptvBanner.toggle(context, kind)
+                        }) {
+                            Column(
+                                Modifier.fillMaxSize().padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(kind.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (on) "✓ An" else "Aus", color = if (on) Color.White else Color.White.copy(alpha = 0.45f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                } else if (open == "theme") {
                     items(FiptvTheme.ALL, key = { it.id }) { p ->
                         val selected = FiptvTheme.current.id == p.id
                         Tile(selected, if (selected) Modifier.focusRequester(first) else Modifier, onClick = {

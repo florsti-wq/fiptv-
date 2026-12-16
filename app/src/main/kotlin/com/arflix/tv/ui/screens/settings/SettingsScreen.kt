@@ -346,7 +346,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
             listOf(39, 9, 45)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33) + LIVE_AI_SUBS_ROWS
         "playback" -> listOf(73, 74, 75, 76, 80, 64, 70, 82, 83, 84, 81, 71, 72, 10, 11, 12, 43, 44, 13, 14, 34, 37, 16, 15, 40, 27, 53, 54)
-        "appearance" -> listOf(87, 88, 62, 63, 85, 65, 67, 68, 66, 17, 49, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69, 86)
+        "appearance" -> listOf(87, 88, 62, 63, 85, 65, 67, 68, 66, 17, 49, 89, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69, 86)
         "profiles" -> listOf(19, 61)
         "network" -> listOf(77, 78, 79, 25, 26, 35)
         else -> emptyList()
@@ -1482,6 +1482,7 @@ fun SettingsScreen(
                                                 85 -> { com.arflix.tv.fiptv.FiptvTitleWords.editRequested = true }
                                                 87 -> { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "theme" }
                                                 88 -> { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "icons" }
+                                                89 -> { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "banner" }
                                                 86 -> com.arflix.tv.fiptv.FiptvExitLog.show()
                                                 65 -> com.arflix.tv.fiptv.FiptvEffects.toggleAnimations()
                                                 66 -> com.arflix.tv.fiptv.FiptvEffects.toggleSounds()
@@ -7075,6 +7076,11 @@ private fun TvGeneralSettingsRows(
                 71 -> SettingsToggleRow("Nachtmodus (Ton)", "Gleicht laute und leise Stellen an – Werbung wird leiser, Dialoge verständlicher", com.arflix.tv.fiptv.FiptvNightMode.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvNightMode.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 72 -> SettingsToggleRow("Bild-in-Bild (Handy)", "Beim Verlassen der App läuft das Video in einem kleinen Fenster weiter", com.arflix.tv.fiptv.FiptvPip.enabled, focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvPip.toggle() }, Modifier.settingsFocusSlot(localIndex))
                 87 -> SettingsRow(Icons.Default.Palette, "Theme", "Farben der App: Neon, Abendrot, OLED-Schwarz, Klassisch, Ozean (pro Profil, auf allen Geräten)", com.arflix.tv.fiptv.FiptvTheme.themeLabel(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "theme" }, Modifier.settingsFocusSlot(localIndex))
+                89 -> {
+                    val bannerContext = LocalContext.current
+                    LaunchedEffect(Unit) { com.arflix.tv.fiptv.FiptvBanner.load(bannerContext) }
+                    SettingsRow(Icons.Default.TableRows, "Banner „Für dich“", "Karten-Startseite: Weiterschauen, Spiel deines Teams, Neu bei deinem Anbieter, Merkliste, Heute beliebt – mit ◀ ▶ blättern", com.arflix.tv.fiptv.FiptvBanner.summary(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "banner" }, Modifier.settingsFocusSlot(localIndex).alpha(if (netflixHomeStyle && !netflixHomeBackdrop) 1f else 0.4f))
+                }
                 88 -> SettingsRow(Icons.Default.AutoAwesome, "Symbolstil", "Aussehen der Symbole: Linien, Gefüllt, Rund oder Bunt", com.arflix.tv.fiptv.FiptvTheme.iconLabel(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvTheme.pickerOpen = "icons" }, Modifier.settingsFocusSlot(localIndex))
                 86 -> SettingsRow(Icons.Default.Info, "Beenden-Protokoll", "Warum fIPTV zuletzt beendet wurde (Absturz, Speicher, System, Update) – hilft bei Fehlern nach Updates", com.arflix.tv.fiptv.FiptvExitLog.label(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvExitLog.show() }, Modifier.settingsFocusSlot(localIndex))
                 69 -> SettingsRow(Icons.Default.Info, "Letzter Absturzbericht", "Angaben zum letzten Absturz anzeigen, falls du einen Fehler melden möchtest", com.arflix.tv.fiptv.FiptvEffects.lastCrashLabel(), focusedIndex == localIndex, { com.arflix.tv.fiptv.FiptvEffects.openLastCrash() }, Modifier.settingsFocusSlot(localIndex))

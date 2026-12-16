@@ -166,7 +166,10 @@ internal data class NetflixHomeContent(
      * ARVIO 2.6: Set for the card Home with a hero background: no banner, the focused title is drawn
      * full screen behind the rows (by Home) and its details sit above the focused row.
      */
-    val cinematic: CinematicHeroContent? = null
+    val cinematic: CinematicHeroContent? = null,
+    /** fIPTV: Art der aktuellen Banner-Seite („Weiterschauen“ …) und Anzahl der Seiten. */
+    val billboardKindLabel: String? = null,
+    val billboardSlideCount: Int = 0
 )
 
 /** A row's title above its cards (20 sp text and its 8 dp gap). */
@@ -245,6 +248,22 @@ internal fun handleNetflixHomeKey(
         return when (event.key) {
             Key.DirectionLeft, Key.DirectionRight -> {
                 val forward = (event.key == Key.DirectionRight) != isRtl
+                // fIPTV (ARVIO 2.6 „For you“): hinter den Knöpfen blättert ◀ ▶ durch die Banner-Seiten
+                val slides = netflix.billboardSlideCount
+                if (forward && focusState.heroButtonIndex == 1 && slides > 1) {
+                    focusState.billboardSlide = (focusState.billboardSlide + 1) % slides
+                    focusState.heroButtonIndex = 0
+                    focusState.userHasNavigated = true
+                    focusState.lastNavEventTime = now
+                    return true
+                }
+                if (!forward && focusState.heroButtonIndex == 0 && slides > 1 && focusState.billboardSlide > 0) {
+                    focusState.billboardSlide -= 1
+                    focusState.heroButtonIndex = 1
+                    focusState.userHasNavigated = true
+                    focusState.lastNavEventTime = now
+                    return true
+                }
                 // fIPTV: links vom ersten Knopf = Menü links
                 if (!forward && focusState.heroButtonIndex == 0 && com.arflix.tv.ui.components.FiptvTvRail.leftEdge()) {
                     focusState.isSidebarFocused = true
@@ -278,7 +297,7 @@ internal fun handleNetflixHomeKey(
             }
             Key.Enter, Key.DirectionCenter -> {
                 if (event.nativeKeyEvent.repeatCount == 0) {
-                    netflix.billboardItem?.takeIf { isActionableHomeItem(it) }
+                    netflix.billboardItem?.takeIf { isActionableHomeItem(it) || com.arflix.tv.fiptv.FiptvBanner.isGame(it) }
                         ?.let { onBillboardOpen(it, focusState.heroButtonIndex == 0) }
                 }
                 true
@@ -454,6 +473,9 @@ internal fun NetflixTvHomeRowsLayer(
                         isFocused = focusState.isHeroFocused && !focusState.isSidebarFocused,
                         focusedButton = focusState.heroButtonIndex,
                         horizontalPadding = contentStartPadding,
+                        kindLabel = netflix.billboardKindLabel,
+                        slideCount = netflix.billboardSlideCount,
+                        slideIndex = focusState.billboardSlide,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(billboardHeight)
@@ -573,6 +595,9 @@ private fun NetflixBillboard(
     isFocused: Boolean,
     focusedButton: Int,
     horizontalPadding: Dp,
+    kindLabel: String? = null,
+    slideCount: Int = 0,
+    slideIndex: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -621,7 +646,8 @@ private fun NetflixBillboard(
             if (autoplayEnabled && trailerKey != null) {
                 TrailerPlayer(
                     youtubeKey = trailerKey,
-                    delayMs = NETFLIX_RAIL_MORPH_MS.toLong(),
+                    // ARVIO 2.6: Trailer erst nach 2 s Ruhe auf einer Seite
+                    delayMs = 2_000L,
                     volume = trailerVolume,
                     modifier = Modifier.requiredSize(mediaWidth, mediaHeight)
                 )
@@ -659,11 +685,28 @@ private fun NetflixBillboard(
                     logoUrl = logoUrl,
                     isFocused = isFocused,
                     focusedButton = focusedButton,
+                    kindLabel = kindLabel,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(0.58f)
                         .padding(start = 36.dp, bottom = 30.dp)
                 )
+                if (slideCount > 1) {
+                    // fIPTV: Punkte für die Banner-Seiten
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 30.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        repeat(slideCount) { i ->
+                            Box(
+                                Modifier
+                                    .size(width = if (i == slideIndex) 18.dp else 7.dp, height = 7.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.White.copy(alpha = if (i == slideIndex) 0.95f else 0.4f))
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -681,11 +724,33 @@ private fun NetflixBillboardInfo(
     logoUrl: String?,
     isFocused: Boolean,
     focusedButton: Int,
+    kindLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isGame = com.arflix.tv.fiptv.FiptvBanner.isGame(item)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!logoUrl.isNullOrBlank()) {
+        if (kindLabel != null) {
+            Text(
+                text = kindLabel.uppercase(),
+                style = ArflixTypography.caption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, shadow = NetflixTextShadow),
+                color = Color.White.copy(alpha = 0.85f)
+            )
+        }
+        if (isGame) {
+            // fIPTV: Spiel deines Teams – beide Wappen
+            val (homeLogo, awayLogo) = com.arflix.tv.fiptv.FiptvBanner.gameLogos(item)
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(homeLogo, awayLogo).forEach { logo ->
+                    if (logo != null) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp))
+                }
+            }
+            Text(
+                text = item.title,
+                style = ArflixTypography.heroTitle.copy(fontSize = 30.sp, fontWeight = FontWeight.Black, shadow = NetflixTextShadow),
+                color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+        } else if (!logoUrl.isNullOrBlank()) {
             AsyncImage(
                 model = logoUrl,
                 contentDescription = item.title,
@@ -709,7 +774,7 @@ private fun NetflixBillboardInfo(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        NetflixMetaLine(item = item, fontSize = 15)
+        if (!isGame) NetflixMetaLine(item = item, fontSize = 15)
         val overview = remember(item.overview, context) {
             netflixShortOverview(context.cleanOverviewText(item.overview))
         }
@@ -728,7 +793,11 @@ private fun NetflixBillboardInfo(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // With focus elsewhere (the top bar), Play keeps the resting highlight.
             NetflixBillboardButton(
-                label = stringResource(R.string.play),
+                label = when {
+                    isGame -> "Zum Spiel"
+                    kindLabel == com.arflix.tv.fiptv.FiptvBanner.Kind.CONTINUE.label -> "Weiterschauen"
+                    else -> stringResource(R.string.play)
+                },
                 icon = { tint ->
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
                 },

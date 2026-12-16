@@ -452,6 +452,10 @@ class HomeViewModel @Inject constructor(
     private val homeWatchlistRefreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     @Volatile private var homeWatchlistProfileId: String? = null
 
+    // fIPTV: Banner „Für dich“ – Merkliste und gefolgte Teams
+    val fiptvBannerWatchlist: StateFlow<List<MediaItem>> get() = watchlistRepository.watchlistItems
+    fun fiptvSportTeamsKey() = profileManager.profileStringKey(com.arflix.tv.fiptv.sport.SportViewModel.PREF_NAME)
+
     fun refreshHomeWatchlist() {
         homeWatchlistRefreshes.tryEmit(Unit)
     }

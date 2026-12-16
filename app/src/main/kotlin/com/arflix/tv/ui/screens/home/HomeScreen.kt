@@ -260,6 +260,8 @@ internal class HomeFocusState(
     // focused from the billboard, so Down returns there instead of to a row.
     var isHeroFocused by mutableStateOf(false)
     var heroButtonIndex by mutableIntStateOf(0)
+    // fIPTV: Seite des Banners „Für dich“
+    var billboardSlide by mutableIntStateOf(0)
     var sidebarFocusIndex by mutableIntStateOf(initialSidebarIndex)
     var currentRowIndex by mutableIntStateOf(initialRowIndex)
     var currentItemIndex by mutableIntStateOf(initialItemIndex)
@@ -961,7 +963,7 @@ fun HomeScreen(
     }
     // A random title per Home visit; saved so returning from Details keeps it.
     var billboardKey by rememberSaveable(currentProfile?.id) { mutableStateOf<String?>(null) }
-    var billboardItem by remember(currentProfile?.id) { mutableStateOf<MediaItem?>(null) }
+    var popularPick by remember(currentProfile?.id) { mutableStateOf<MediaItem?>(null) }
     LaunchedEffect(netflixBillboard, displayCategories, kidsFilterState) {
         if (!netflixBillboard) return@LaunchedEffect
         val candidates = netflixBillboardCandidates(displayCategories) { item ->
@@ -969,16 +971,19 @@ fun HomeScreen(
         }
         // The billboard keeps its title for the whole visit; on a kids profile that title
         // must still pass the age filter, or it is picked again from the filtered rows.
-        if (billboardItem?.let(kidsFilterState::allows) == false) {
-            billboardItem = null
+        if (popularPick?.let(kidsFilterState::allows) == false) {
+            popularPick = null
             billboardKey = null
         }
         if (candidates.isEmpty()) return@LaunchedEffect
-        val restored = billboardItem ?: billboardKey?.let { key -> candidates.firstOrNull { homeRowItemKey(it) == key } }
+        val restored = popularPick ?: billboardKey?.let { key -> candidates.firstOrNull { homeRowItemKey(it) == key } }
         val selected = stableNetflixBillboard(restored, candidates) { it.random() }
-        billboardItem = selected
+        popularPick = selected
         billboardKey = selected?.let(::homeRowItemKey)
     }
+    // fIPTV (ARVIO 2.6 „For you“): Banner mit mehreren Seiten, ◀ ▶ blättert
+    val fiptvBannerSlides = rememberFiptvBannerSlides(netflixBillboard, displayCategories, popularPick, viewModel, currentProfile?.id)
+    val billboardItem: MediaItem? = fiptvBannerSlides.getOrNull(focusState.billboardSlide.coerceIn(0, (fiptvBannerSlides.size - 1).coerceAtLeast(0)))?.item ?: popularPick
     // Home finished loading and no row offers a billboard title: collapse the billboard
     // and move focus off it, or Home opens on an empty black box that Up can't return to.
     // Addon rows (the last billboard fallback) can land after Home reports loaded, so
@@ -999,8 +1004,9 @@ fun HomeScreen(
     // While the billboard is focused it is the ViewModel's hero, which loads its
     // details, logo and trailer exactly as for a focused card.
     val vmHeroKey = uiState.heroItem?.let { homeRowItemKey(it) }
-    LaunchedEffect(netflixBillboard, focusState.isHeroFocused, billboardKey, billboardItem != null, vmHeroKey) {
+    LaunchedEffect(netflixBillboard, focusState.isHeroFocused, billboardKey, billboardItem?.id, billboardItem?.mediaType, vmHeroKey) {
         val item = billboardItem ?: return@LaunchedEffect
+        if (com.arflix.tv.fiptv.FiptvBanner.isGame(item)) return@LaunchedEffect
         if (netflixBillboard && focusState.isHeroFocused && !uiState.heroItem.isSameHomeHero(item)) {
             viewModel.updateHeroItem(item)
         }
@@ -1678,6 +1684,8 @@ fun HomeScreen(
                     channelPreviewPlayer = heroExoPlayer?.takeIf { isHeroIptv },
                     channelPreviewItem = displayHeroItem?.takeIf { isHeroIptv },
                     billboardHidden = billboardHidden || cinematicHome,
+                    billboardKindLabel = fiptvBannerSlides.getOrNull(focusState.billboardSlide)?.kind?.label,
+                    billboardSlideCount = fiptvBannerSlides.size,
                     cinematic = if (cinematicHome) CinematicHeroContent(
                         item = displayHeroItem,
                         logoUrl = displayHeroLogo,
@@ -1687,7 +1695,10 @@ fun HomeScreen(
                 )
             } else null,
             onBillboardOpen = { item, play ->
-                navigateToDetailsWithCache(
+                // fIPTV: Spiel deines Teams → Sport
+                if (com.arflix.tv.fiptv.FiptvBanner.isGame(item)) {
+                    com.arflix.tv.navigation.FiptvNav.open(com.arflix.tv.navigation.FiptvNav.SPORT)
+                } else navigateToDetailsWithCache(
                     item.mediaType, item.id,
                     item.nextEpisode?.seasonNumber.takeIf { play },
                     item.nextEpisode?.episodeNumber.takeIf { play },
