@@ -19,6 +19,7 @@ import { RowBoundary } from "@/components/shell/ErrorBoundary";
 import { HomeHero } from "./HomeHero";
 import { buildRecommendationRows } from "@/lib/fiptvRecommendations";
 import { loadVodItems, vodProviders } from "@/lib/fiptvProviderVod";
+import { useForYouBanner } from "@/lib/fiptvForYou";
 import "@/app/home.css";
 
 type ViewAll = { catalog: CatalogConfig | null; category: Category };
@@ -113,6 +114,46 @@ export function HomeScreen({ onCollectionOpenChange }: { onCollectionOpenChange?
   const openViewAll = useCallback((catalog: CatalogConfig | null, category: Category) => setViewAll({ catalog, category }), []);
 
   const fallbackHero = continueWatching[0] ?? categories[0]?.items[0] ?? null;
+
+  // fIPTV „Für dich“ (nach ARVIO 2.6): Weiterschauen, Neu bei deinem Anbieter und Merkliste vorn im Banner
+  const forYouOn = useForYouBanner();
+  const leadKey = forYouOn ? [continueWatching[0], providerNew?.items[0], watchlist[0]].map((i) => i ? `${i.mediaType}-${i.id}` : "").join(",") : "";
+  useEffect(() => {
+    if (!forYouOn) { hero.setLead([]); return; }
+    const lead: { item: MediaItem; label: string }[] = [];
+    const cw = continueWatching.find((i) => i.id > 0 && kids.allows(i));
+    if (cw) lead.push({ item: cw, label: "Weiterschauen" });
+    const fresh = providerNew?.items.find((i) => kids.allows(i));
+    if (fresh) lead.push({ item: fresh, label: "Neu bei deinem Anbieter" });
+    const wl = watchlist.filter((i) => i.id > 0 && kids.allows(i));
+    if (wl.length) lead.push({ item: wl[Math.floor(Math.random() * wl.length)], label: "Aus deiner Merkliste" });
+    hero.setLead(lead);
+  }, [leadKey, forYouOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ARVIO 2.6: nach 10 Minuten ohne Eingabe zurück an den Anfang (oben, Banner von vorn, Reihen nach links)
+  useEffect(() => {
+    let last = Date.now();
+    const back = () => {
+      window.scrollTo({ top: 0 });
+      document.querySelectorAll<HTMLElement>(".home-screen .rail-strip").forEach((el) => { el.scrollLeft = 0; });
+      hero.reset();
+    };
+    const activity = () => {
+      if (Date.now() - last >= 10 * 60_000) back();
+      last = Date.now();
+    };
+    const visible = () => { if (document.visibilityState === "visible") activity(); };
+    window.addEventListener("keydown", activity, true);
+    window.addEventListener("pointerdown", activity, true);
+    window.addEventListener("focus", activity);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("keydown", activity, true);
+      window.removeEventListener("pointerdown", activity, true);
+      window.removeEventListener("focus", activity);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [hero]);
 
   return (
     // has-hero mirrors the CSS :has(.hero) padding rule for TV browsers whose

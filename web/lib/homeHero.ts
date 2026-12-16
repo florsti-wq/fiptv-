@@ -16,6 +16,8 @@ export type HeroState = {
   paused: boolean;
   /** Pointer or focus is on the hero's own buttons. */
   holding: boolean;
+  /** fIPTV „Für dich“: Art der Seite je Titel („Weiterschauen“ …). */
+  labels?: Record<string, string>;
 };
 
 export const HERO_POOL_LIMIT = 12;
@@ -47,6 +49,22 @@ export function createHeroController(initial?: Partial<HeroState>) {
       if (!additions.length) return;
       const pool = [...state.pool, ...additions].slice(0, HERO_POOL_LIMIT);
       set({ pool, preview: state.preview ?? (state.pinned ? null : pool[0]) });
+    },
+    /** fIPTV „Für dich“ (nach ARVIO 2.6): diese Seiten stehen vorn in der Rotation, mit ihrer Art als Beschriftung. */
+    setLead(lead: { item: MediaItem; label: string }[]) {
+      const keys = new Set(lead.map(({ item }) => itemKey(item)));
+      const labels: Record<string, string> = {};
+      lead.forEach(({ item, label }) => { labels[itemKey(item)] = label; });
+      const rest = state.pool.filter((item) => !keys.has(itemKey(item)));
+      const pool = [...lead.map(({ item }) => item), ...rest].slice(0, HERO_POOL_LIMIT);
+      const preview = state.pinned ? state.preview : (state.preview && keys.has(itemKey(state.preview)) ? state.preview : pool[0] ?? state.preview);
+      index = 0;
+      set({ pool, labels, preview });
+    },
+    /** fIPTV: nach langer Pause zurück an den Anfang der Rotation. */
+    reset() {
+      index = 0;
+      set({ pinned: false, holding: false, preview: state.pool[0] ?? null });
     },
     /** A card got hover/focus: show it and stop the carousel. */
     pin(item: MediaItem) {

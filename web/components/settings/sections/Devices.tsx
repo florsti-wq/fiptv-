@@ -1,5 +1,6 @@
 "use client";
 import { FIPTV_BACKGROUNDS } from "@/lib/fiptvBackgrounds";
+import { setForYouBanner, useForYouBanner } from "@/lib/fiptvForYou";
 import { CheckCircle, Download, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "@/lib/i18n";
@@ -72,6 +73,7 @@ export function AppearanceSection() {
         <Row id="netflix-home" label="Netflix-style Home" hint="A large featured billboard with trailer; the focused card expands with its description." scope="android">
           <Toggle label="Netflix-style Home" value={settings.netflixHomeStyle ?? true} onChange={(v) => set({ netflixHomeStyle: v })} />
         </Row>
+        <ForYouBannerRow />
         <Row id="watchlist-home" label="Show watchlist on Home" hint="Place your watchlist below Continue Watching." scope="android">
           <Toggle label="Show watchlist on Home" value={settings.watchlistOnHome ?? false} onChange={(v) => set({ watchlistOnHome: v })} />
         </Row>
@@ -236,5 +238,15 @@ export function BrowserSection() {
         </Row>
       </Group>
     </>
+  );
+}
+
+/** fIPTV „Für dich“ (nach ARVIO 2.6): Weiterschauen, Neu bei deinem Anbieter und Merkliste vorn im Startseiten-Banner. */
+function ForYouBannerRow() {
+  const on = useForYouBanner();
+  return (
+    <Row id="fiptv-for-you" label="Banner „Für dich“" hint="Das Banner oben zeigt zuerst Weiterschauen, Neu bei deinem Anbieter und einen Titel aus deiner Merkliste, danach Beliebtes." scope="all">
+      <Toggle label="Banner „Für dich“" value={on} onChange={(v) => setForYouBanner(v)} />
+    </Row>
   );
 }

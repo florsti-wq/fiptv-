@@ -116,6 +116,7 @@ export function HomeHero({ controller, fallback, onOpen, onPlay }: {
         onFocus={() => controller.setHolding(true)}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) controller.setHolding(false); }}>
         {item ? <>
+          {state.labels?.[`${item.mediaType}-${item.id}`] && <span className="hero-kind">{state.labels[`${item.mediaType}-${item.id}`]}</span>}
           <div className="hero-title">
             {logo ? <img className="hero-logo" src={logo} alt={item.title} onError={() => setFailedLogo(logo)} /> : <h2>{item.title}</h2>}
           </div>
