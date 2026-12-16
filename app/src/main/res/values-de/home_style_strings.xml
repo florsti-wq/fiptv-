@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_style">Startseiten-Stil</string>
+    <string name="home_style_classic">Klassisch</string>
+    <string name="home_style_cards">Karten</string>
+    <string name="home_style_cards_hero">Karten + Hero</string>
+    <string name="home_style_classic_desc">TV: der ausgewählte Titel füllt den Bildschirm, die Reihen darunter</string>
+    <string name="home_style_cards_hero_desc">TV: Karten, die aufklappen, über einem großen Titelbild mit Genre, Studio, Wertung und Budget</string>
+    <string name="home_hero_studio">Studio</string>
+    <string name="home_hero_box_office">Einspielergebnis</string>
+    <string name="home_hero_ended">Beendet</string>
+</resources>

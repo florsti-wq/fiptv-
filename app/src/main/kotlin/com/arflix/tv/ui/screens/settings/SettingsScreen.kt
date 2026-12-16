@@ -1531,7 +1531,7 @@ fun SettingsScreen(
                                                 34 -> viewModel.cycleTrailerDelay()
                                                 47 -> viewModel.cycleGuideRowCount()
                                                 37 -> viewModel.setTrailerInCards(!uiState.trailerInCards)
-                                                49 -> viewModel.setNetflixHomeStyle(!uiState.netflixHomeStyle)
+                                                49 -> viewModel.cycleHomeStyle()
                                                 50 -> viewModel.setWatchlistOnHome(!uiState.watchlistOnHome)
                                                 53 -> viewModel.cyclePlaybackCacheSize()
                                                 54 -> viewModel.clearPlaybackCache()
@@ -2168,6 +2168,8 @@ fun SettingsScreen(
                             onTrailerInCardsToggle = { viewModel.setTrailerInCards(it) },
                             netflixHomeStyle = uiState.netflixHomeStyle,
                             onNetflixHomeStyleToggle = { viewModel.setNetflixHomeStyle(it) },
+                            netflixHomeBackdrop = uiState.netflixHomeBackdrop,
+                            onHomeStyleCycle = viewModel::cycleHomeStyle,
                             watchlistOnHome = uiState.watchlistOnHome,
                             onWatchlistOnHomeToggle = viewModel::setWatchlistOnHome,
                             trailerDelaySeconds = uiState.trailerDelaySeconds,
@@ -6930,6 +6932,8 @@ private fun TvGeneralSettingsRows(
     onTrailerInCardsToggle: (Boolean) -> Unit = {},
     netflixHomeStyle: Boolean = true,
     onNetflixHomeStyleToggle: (Boolean) -> Unit = {},
+    netflixHomeBackdrop: Boolean = false,
+    onHomeStyleCycle: () -> Unit = {},
     watchlistOnHome: Boolean = false,
     onWatchlistOnHomeToggle: (Boolean) -> Unit = {},
     trailerDelaySeconds: Int = 1,
@@ -7138,7 +7142,31 @@ private fun TvGeneralSettingsRows(
                 47 -> SettingsRow(Icons.Default.TableRows, stringResource(R.string.guide_rows), stringResource(R.string.guide_rows_desc), if (guideRowCount == 0) stringResource(R.string.auto) else "$guideRowCount", focusedIndex == localIndex, onGuideRowCountClick, Modifier.settingsFocusSlot(localIndex))
                 35 -> SettingsRow(Icons.Default.Language, stringResource(R.string.custom_user_agent), stringResource(R.string.custom_user_agent_desc), formatUserAgentPreview(customUserAgent, 30), focusedIndex == localIndex, onCustomUserAgentClick, Modifier.settingsFocusSlot(localIndex))
                 37 -> SettingsToggleRow(stringResource(R.string.trailer_in_cards), stringResource(R.string.trailer_in_cards_desc), trailerInCards, focusedIndex == localIndex, onTrailerInCardsToggle, Modifier.settingsFocusSlot(localIndex))
-                49 -> SettingsToggleRow(stringResource(R.string.netflix_home_style), stringResource(R.string.netflix_home_style_desc), netflixHomeStyle, focusedIndex == localIndex, onNetflixHomeStyleToggle, Modifier.settingsFocusSlot(localIndex))
+                49 -> {
+                    // ARVIO 2.6: drei Startseiten-Stile (Klassisch, Karten, Karten + Hero)
+                    val homeStyle = com.arflix.tv.ui.screens.home.TvHomeStyle.of(netflixHomeStyle, netflixHomeBackdrop)
+                    SettingsRow(
+                        icon = Icons.Default.TableRows,
+                        title = stringResource(R.string.home_style),
+                        subtitle = stringResource(
+                            when (homeStyle) {
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CLASSIC -> R.string.home_style_classic_desc
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CARDS -> R.string.netflix_home_style_desc
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CARDS_HERO -> R.string.home_style_cards_hero_desc
+                            }
+                        ),
+                        value = stringResource(
+                            when (homeStyle) {
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CLASSIC -> R.string.home_style_classic
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CARDS -> R.string.home_style_cards
+                                com.arflix.tv.ui.screens.home.TvHomeStyle.CARDS_HERO -> R.string.home_style_cards_hero
+                            }
+                        ),
+                        isFocused = focusedIndex == localIndex,
+                        onClick = onHomeStyleCycle,
+                        modifier = Modifier.settingsFocusSlot(localIndex)
+                    )
+                }
                 50 -> SettingsToggleRow(stringResource(R.string.watchlist_on_home), stringResource(R.string.watchlist_on_home_desc), watchlistOnHome, focusedIndex == localIndex, onWatchlistOnHomeToggle, Modifier.settingsFocusSlot(localIndex))
                 53 -> SettingsRow(
                     icon = Icons.Default.Storage,

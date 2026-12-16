@@ -948,8 +948,11 @@ fun HomeScreen(
     // Netflix-style Home (TV only): a billboard above the rows, and the focused card
     // of the focused row expands with its description below it.
     val netflixHome = !isMobile && uiState.netflixHomeStyle
-    LaunchedEffect(netflixHome) {
-        if (!netflixHome) {
+    // ARVIO 2.6: Karten + Hero – kein Banner; der ausgewählte Titel füllt den Hintergrund hinter den Reihen.
+    val cinematicHome = netflixHome && uiState.netflixHomeBackdrop
+    val netflixBillboard = netflixHome && !cinematicHome
+    LaunchedEffect(netflixBillboard) {
+        if (!netflixBillboard) {
             focusState.isHeroFocused = false
         } else if (!focusState.userHasNavigated) {
             focusState.isHeroFocused = true
@@ -959,8 +962,8 @@ fun HomeScreen(
     // A random title per Home visit; saved so returning from Details keeps it.
     var billboardKey by rememberSaveable(currentProfile?.id) { mutableStateOf<String?>(null) }
     var billboardItem by remember(currentProfile?.id) { mutableStateOf<MediaItem?>(null) }
-    LaunchedEffect(netflixHome, displayCategories, kidsFilterState) {
-        if (!netflixHome) return@LaunchedEffect
+    LaunchedEffect(netflixBillboard, displayCategories, kidsFilterState) {
+        if (!netflixBillboard) return@LaunchedEffect
         val candidates = netflixBillboardCandidates(displayCategories) { item ->
             viewModel.isIptvItem(item) || viewModel.isCollectionItem(item) || viewModel.isSportsHomeItem(item)
         }
@@ -982,9 +985,9 @@ fun HomeScreen(
     // give them a grace period, and hand focus back if a title arrives before any input.
     var billboardHidden by remember(currentProfile?.id) { mutableStateOf(false) }
     val billboardLoading = uiState.isLoading || uiState.isInitialLoad
-    LaunchedEffect(focusState, netflixHome, billboardItem != null, billboardLoading) {
+    LaunchedEffect(focusState, netflixBillboard, billboardItem != null, billboardLoading) {
         updateNetflixBillboardVisibility(
-            enabled = netflixHome,
+            enabled = netflixBillboard,
             hasCandidate = billboardItem != null,
             isLoading = billboardLoading,
             wasHidden = billboardHidden,
@@ -996,9 +999,9 @@ fun HomeScreen(
     // While the billboard is focused it is the ViewModel's hero, which loads its
     // details, logo and trailer exactly as for a focused card.
     val vmHeroKey = uiState.heroItem?.let { homeRowItemKey(it) }
-    LaunchedEffect(netflixHome, focusState.isHeroFocused, billboardKey, billboardItem != null, vmHeroKey) {
+    LaunchedEffect(netflixBillboard, focusState.isHeroFocused, billboardKey, billboardItem != null, vmHeroKey) {
         val item = billboardItem ?: return@LaunchedEffect
-        if (netflixHome && focusState.isHeroFocused && !uiState.heroItem.isSameHomeHero(item)) {
+        if (netflixBillboard && focusState.isHeroFocused && !uiState.heroItem.isSameHomeHero(item)) {
             viewModel.updateHeroItem(item)
         }
     }
@@ -1079,7 +1082,7 @@ fun HomeScreen(
 
     val billboardTrailerKey = uiState.heroTrailerKey.takeIf {
         // Only while the billboard itself has focus: the top bar above it stops the trailer.
-        netflixHome && uiState.trailerAutoPlay && !homeOverlayOpen && focusState.isHeroFocused &&
+        netflixBillboard && uiState.trailerAutoPlay && !homeOverlayOpen && focusState.isHeroFocused &&
             !focusState.isSidebarFocused && billboardItem != null && uiState.heroItem.isSameHomeHero(billboardItem)
     }
 
@@ -1435,7 +1438,7 @@ fun HomeScreen(
         // On mobile, the hero backdrop is rendered inline inside MobileHomeRowsLayer — skip the fixed backdrop.
         // On TV, fill the entire screen with the backdrop.
         if (isMobile || netflixHome) com.arflix.tv.fiptv.FiptvSpaceBackground()
-        if (!isMobile && !netflixHome) {
+        if (!isMobile && (!netflixHome || cinematicHome)) {
             val backdropModifier = Modifier.fillMaxSize()
             Box(modifier = backdropModifier) {
                 if (!showCinematicHomeLayer || settledBackdrop == null) {
@@ -1456,7 +1459,8 @@ fun HomeScreen(
                     )
                 }
 
-                if (heroExoPlayer != null && (heroVideoUrl != null || heroVideoAlpha > 0.01f)) {
+                // ARVIO 2.6: auf der Karten-Startseite läuft ein Sender in seiner Karte, nicht hinter den Reihen
+                if (heroExoPlayer != null && (heroVideoUrl != null || heroVideoAlpha > 0.01f) && !(cinematicHome && isHeroIptv)) {
                     HomeHeroVideoSurface(
                         player = heroExoPlayer,
                         modifier = Modifier
@@ -1466,7 +1470,7 @@ fun HomeScreen(
                 }
 
                 // YouTube trailer auto-play — on TV, trailer plays inside the focused card instead
-                if ((isMobile || !uiState.trailerInCards || heroRowIsPoster) && heroVideoUrl == null && uiState.trailerAutoPlay && uiState.heroTrailerKey != null && !trailerSuppressed && !heroRowIsContinueWatching) {
+                if (!cinematicHome && (isMobile || !uiState.trailerInCards || heroRowIsPoster) && heroVideoUrl == null && uiState.trailerAutoPlay && uiState.heroTrailerKey != null && !trailerSuppressed && !heroRowIsContinueWatching) {
                     TrailerPlayer(
                         youtubeKey = uiState.heroTrailerKey!!,
                         delayMs = uiState.trailerDelaySeconds * 1000L,
@@ -1526,7 +1530,19 @@ fun HomeScreen(
                                 startY = 0f,
                                 endY = height
                             )
+                            // ARVIO 2.6: Karten + Hero – die Reihen liegen auf der unteren Hälfte, dort abdunkeln
+                            val rowsScrim = if (cinematicHome) Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Black.copy(alpha = 0.18f),
+                                    0.42f to Color.Black.copy(alpha = 0.28f),
+                                    0.62f to Color.Black.copy(alpha = 0.62f),
+                                    1.0f to Color.Black.copy(alpha = 0.92f)
+                                ),
+                                startY = 0f,
+                                endY = height
+                            ) else null
                             onDrawBehind {
+                                rowsScrim?.let { drawRect(brush = it) }
                                 drawRect(
                                     brush = leftScrim,
                                     topLeft = Offset(if (isRtl) width * 0.34f else 0f, 0f),
@@ -1551,7 +1567,7 @@ fun HomeScreen(
 
         // Netflix mode has no backdrop, but a focused service card still previews behind
         // the rows, as on the classic Home. Channels preview inside their expanded card.
-        if (netflixHome && !isHeroIptv && heroExoPlayer != null && (heroVideoUrl != null || heroVideoAlpha > 0.01f)) {
+        if (netflixHome && !cinematicHome && !isHeroIptv && heroExoPlayer != null && (heroVideoUrl != null || heroVideoAlpha > 0.01f)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1661,7 +1677,13 @@ fun HomeScreen(
                     featuredOverview = displayHeroOverview,
                     channelPreviewPlayer = heroExoPlayer?.takeIf { isHeroIptv },
                     channelPreviewItem = displayHeroItem?.takeIf { isHeroIptv },
-                    billboardHidden = billboardHidden
+                    billboardHidden = billboardHidden || cinematicHome,
+                    cinematic = if (cinematicHome) CinematicHeroContent(
+                        item = displayHeroItem,
+                        logoUrl = displayHeroLogo,
+                        overview = displayHeroOverview,
+                        showBudget = uiState.showBudget
+                    ) else null
                 )
             } else null,
             onBillboardOpen = { item, play ->

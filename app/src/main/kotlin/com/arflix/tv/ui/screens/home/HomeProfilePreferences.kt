@@ -13,12 +13,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /** Per-profile toggle for the Netflix-style TV Home (billboard + expanding row cards). */
 internal const val NETFLIX_HOME_STYLE_KEY = "netflix_home_style"
 
+/**
+ * Per-profile: the card Home draws the focused title full screen behind its rows, with a
+ * hero of its details above them, instead of the "For you" banner. Only read with [NETFLIX_HOME_STYLE_KEY] on.
+ */
+internal const val NETFLIX_HOME_BACKDROP_KEY = "netflix_home_backdrop"
+
 internal data class HomeProfilePreferences(
     val trailerAutoPlay: Boolean,
     val trailerSoundEnabled: Boolean,
     val trailerDelaySeconds: Int,
     val trailerInCards: Boolean,
     val netflixHomeStyle: Boolean,
+    val netflixHomeBackdrop: Boolean = false,
     val showBudget: Boolean,
     val iptvFavoritesOnHome: Boolean,
     val watchlistOnHome: Boolean,
@@ -40,6 +47,7 @@ internal fun readHomeProfilePreferences(
             ?.toIntOrNull() ?: 1,
         trailerInCards = preferences[booleanPreferencesKey("${prefix}trailer_in_cards")] ?: true,
         netflixHomeStyle = preferences[booleanPreferencesKey("$prefix$NETFLIX_HOME_STYLE_KEY")] ?: true,
+        netflixHomeBackdrop = preferences[booleanPreferencesKey("$prefix$NETFLIX_HOME_BACKDROP_KEY")] ?: false,
         showBudget = preferences[booleanPreferencesKey("${prefix}show_budget_on_home")] ?: true,
         iptvFavoritesOnHome = preferences[
             booleanPreferencesKey("$prefix$IPTV_FAVORITES_ON_HOME")
@@ -59,3 +67,23 @@ internal fun observeHomeProfilePreferences(
         readHomeProfilePreferences(profilePreferences, profileId)
     }
     .distinctUntilChanged()
+
+/** The three TV Home styles, stored as the two profile toggles above. */
+enum class TvHomeStyle {
+    /** Full-screen hero of the focused card with the rows below it. */
+    CLASSIC,
+    /** Cards that open wide, under the "For you" banner. */
+    CARDS,
+    /** Cards that open wide, over a full-screen hero of the focused title with its details. */
+    CARDS_HERO;
+
+    fun next(): TvHomeStyle = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun of(netflixHomeStyle: Boolean, netflixHomeBackdrop: Boolean): TvHomeStyle = when {
+            !netflixHomeStyle -> CLASSIC
+            netflixHomeBackdrop -> CARDS_HERO
+            else -> CARDS
+        }
+    }
+}
