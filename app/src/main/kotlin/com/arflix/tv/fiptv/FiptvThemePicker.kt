@@ -59,11 +59,11 @@ fun FiptvThemePickerDialog() {
                 },
                 color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp,
             )
+            val context = androidx.compose.ui.platform.LocalContext.current
             val first = remember { FocusRequester() }
             LaunchedEffect(open) { runCatching { first.requestFocus() } }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (open == "banner") {
-                    val context = androidx.compose.ui.platform.LocalContext.current
                     items(FiptvBanner.Kind.entries.toList(), key = { it.id }) { kind ->
                         val on = FiptvBanner.isOn(kind)
                         Tile(on, if (kind.ordinal == 0) Modifier.focusRequester(first) else Modifier, onClick = {
