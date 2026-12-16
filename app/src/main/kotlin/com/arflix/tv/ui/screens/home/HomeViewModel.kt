@@ -4788,6 +4788,40 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    // ── ARVIO 2.6: Startseite bleibt frisch ──
+    /** Bumped when the device is used again after a long pause; Home then goes back to its start. */
+    val longPauseReturns: StateFlow<Long> get() = idleReturnCoordinator.longPauseReturns
+
+    /** How long nobody has pressed a key or watched anything on this device. */
+    fun deviceIdleForMs(): Long = idleReturnCoordinator.idleForMs()
+
+    private var lastVisibleRefreshAtMs = 0L
+
+    /** About once a minute while Home is on screen and nobody moves: every 10 min re-read Continue Watching and the watchlist. */
+    fun refreshWhileVisible() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastVisibleRefreshAtMs == 0L) {
+            lastVisibleRefreshAtMs = now
+            return
+        }
+        if (now - lastVisibleRefreshAtMs < 10 * 60 * 1000L) return
+        lastVisibleRefreshAtMs = now
+        refreshContinueWatchingOnly(force = true)
+        refreshHomeWatchlist()
+    }
+
+    /** Home was sent back to its first row after a long pause: refresh everything, catalog rows included. */
+    fun refreshAfterLongPause() {
+        val now = SystemClock.elapsedRealtime()
+        lastVisibleRefreshAtMs = now
+        refreshContinueWatchingOnly(force = true)
+        refreshHomeWatchlist()
+        if (!homeDataLoadAttempted || loadHomeJob?.isActive == true) return
+        val lastLoadAtMs = lastHomeDataLoadAtMs
+        if (lastLoadAtMs != 0L && now - lastLoadAtMs < 10 * 60 * 1000L) return
+        loadHomeData()
+    }
+
     fun refreshContinueWatchingOnly(force: Boolean = false) {
         val ticket = continueWatchingRequests.claim(force) ?: return
         refreshContinueWatchingJob = viewModelScope.launch {

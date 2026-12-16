@@ -1001,6 +1001,8 @@ fun HomeScreen(
             onHiddenChanged = { billboardHidden = it }
         )
     }
+    // ARVIO 2.6: nach langer Pause zurück an den Anfang, sonst alle 10 Min. auffrischen
+    FiptvHomeAutoRefresh(viewModel, focusState, { latestDisplayCategories }, { netflixBillboard && billboardItem != null && !billboardHidden }, currentProfile?.id)
     // While the billboard is focused it is the ViewModel's hero, which loads its
     // details, logo and trailer exactly as for a focused card.
     val vmHeroKey = uiState.heroItem?.let { homeRowItemKey(it) }

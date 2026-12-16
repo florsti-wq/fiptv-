@@ -1,4 +1,5 @@
 package com.arflix.tv.ui.screens.settings
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -333,7 +334,8 @@ private val tvGeneralSectionIds = setOf(
     "playback",
     "appearance",
     "profiles",
-    "network"
+    "network",
+    DEVICE_SECTION
 )
 
 internal fun tvGeneralRowsForSection(section: String): List<Int> {
@@ -349,6 +351,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
         "appearance" -> listOf(87, 88, 62, 63, 85, 65, 67, 68, 66, 17, 49, 89, 50, 18, 20, 60, 21, 24, 23, 22, 41, 46, 36, 47, 69, 86)
         "profiles" -> listOf(19, 61)
         "network" -> listOf(77, 78, 79, 25, 26, 35)
+        DEVICE_SECTION -> DEVICE_ROWS
         else -> emptyList()
     }
 }
@@ -573,6 +576,19 @@ fun SettingsScreen(
     // fIPTV: Dialog „Kinder-Zeitlimit“
     com.arflix.tv.fiptv.kids.KidsLimitDialogHost()
     var showCredits by remember { mutableStateOf(false) }
+    // ARVIO 2.6: Gerät & Leistung
+    var showDeviceDetails by remember { mutableStateOf(false) }
+    if (showDeviceDetails) {
+        DeviceDetailsDialog { showDeviceDetails = false }
+    }
+    var showDeviceMedia by remember { mutableStateOf(false) }
+    if (showDeviceMedia) {
+        MediaSupportDialog { showDeviceMedia = false }
+    }
+    var showDeviceStorage by remember { mutableStateOf(false) }
+    if (showDeviceStorage) {
+        FiptvStorageDialog { showDeviceStorage = false }
+    }
     if (showCredits) {
         com.arflix.tv.ui.components.AboutCreditsDialog { showCredits = false }
     }
@@ -599,6 +615,7 @@ fun SettingsScreen(
             }
             add("appearance")
             add("network")
+            add(DEVICE_SECTION)
         }
     }
 
@@ -1536,6 +1553,12 @@ fun SettingsScreen(
                                                 50 -> viewModel.setWatchlistOnHome(!uiState.watchlistOnHome)
                                                 53 -> viewModel.cyclePlaybackCacheSize()
                                                 54 -> viewModel.clearPlaybackCache()
+                                                in DEVICE_ROWS -> onDeviceRowClick(
+                                                    tvGeneralRowsForSection(currentSection)[contentFocusIndex],
+                                                    openDetails = { showDeviceDetails = true },
+                                                    openStorage = { showDeviceStorage = true },
+                                                    openMedia = { showDeviceMedia = true },
+                                                )
                                             }
                                         }
                                         "iptv" -> {
@@ -2051,6 +2074,7 @@ fun SettingsScreen(
                                     "appearance" -> Icons.Default.Palette
                                     "profiles" -> Icons.Default.SwitchAccount
                                     "network" -> Icons.Default.Settings
+                                    DEVICE_SECTION -> Icons.Default.Memory
                                     "stream_integrations" -> Icons.Default.Tune
                                     "iptv" -> Icons.Default.LiveTv
                                     "home_server" -> Icons.Default.Cloud
@@ -2067,6 +2091,7 @@ fun SettingsScreen(
                                     "appearance" -> stringResource(R.string.interface_label)
                                     "profiles" -> stringResource(R.string.profiles)
                                     "network" -> stringResource(R.string.network)
+                                    DEVICE_SECTION -> stringResource(R.string.device_section)
                                     "stream_integrations" -> stringResource(R.string.settings_stream_integrations)
                                     "iptv" -> stringResource(R.string.iptv)
                                     "home_server" -> stringResource(R.string.settings_home_server)
@@ -2236,7 +2261,15 @@ fun SettingsScreen(
                             playbackCacheUsedBytes = uiState.playbackCacheUsedBytes,
                             playbackCacheMaxBytes = uiState.playbackCacheMaxBytes,
                             onPlaybackCacheSizeClick = { viewModel.cyclePlaybackCacheSize() },
-                            onClearPlaybackCacheClick = { viewModel.clearPlaybackCache() }
+                            onClearPlaybackCacheClick = { viewModel.clearPlaybackCache() },
+                            onDeviceRow = { rowId ->
+                                onDeviceRowClick(
+                                    rowId,
+                                    openDetails = { showDeviceDetails = true },
+                                    openStorage = { showDeviceStorage = true },
+                                    openMedia = { showDeviceMedia = true },
+                                )
+                            }
                         )
                         if (showAiModelDialog) {
                             AiModelDialog(
@@ -5002,6 +5035,7 @@ private fun mobileCategoryTitle(page: String): String = when (page) {
     "Privacy & Data" -> stringResource(R.string.settings_privacy_data_title)
     "Cloud Sync & Account" -> stringResource(R.string.settings_cloud_account_sub_title)
     "IPTV_CATEGORIES" -> stringResource(R.string.settings_iptv_categories)
+    "Device" -> stringResource(R.string.device_section)
     else -> page
 }
 
@@ -5085,6 +5119,7 @@ private fun MobileSettingsMainPage(
                     add("Catalogs" to Icons.Default.Widgets)
                     add("TV" to Icons.Default.LiveTv)
                     add("Home Server" to Icons.Default.Cloud)
+                    add("Device" to Icons.Default.Memory)
                 }
                 categories.forEachIndexed { index, (name, icon) ->
                     Column {
@@ -5892,6 +5927,11 @@ private fun MobileSettingsSubPage(
                 )
                 FiptvMobileTransferRows()
             }
+            "Device" -> {
+                var showStorageOverview by remember { mutableStateOf(false) }
+                if (showStorageOverview) FiptvStorageDialog { showStorageOverview = false }
+                DeviceMobilePage(openStorage = { showStorageOverview = true })
+            }
             "Home Server" -> {
                 HomeServerSettings(
                     connections = uiState.homeServerConnections,
@@ -6602,6 +6642,7 @@ private fun tvSettingsSectionTitle(section: String): String {
         "appearance" -> stringResource(R.string.interface_label)
         "profiles" -> stringResource(R.string.profiles)
         "network" -> stringResource(R.string.network)
+        DEVICE_SECTION -> stringResource(R.string.device_section)
         "stream_integrations" -> stringResource(R.string.settings_stream_integrations)
         "iptv" -> stringResource(R.string.iptv)
         "home_server" -> stringResource(R.string.settings_home_server)
@@ -6622,6 +6663,7 @@ private fun tvSettingsSectionDescription(section: String): String {
         "appearance" -> stringResource(R.string.settings_desc_appearance)
         "profiles" -> stringResource(R.string.settings_desc_profiles)
         "network" -> stringResource(R.string.settings_desc_network)
+        DEVICE_SECTION -> stringResource(R.string.device_section_desc)
         "stream_integrations" -> stringResource(R.string.settings_desc_stream_integrations)
         "iptv" -> stringResource(R.string.settings_desc_iptv)
         "home_server" -> stringResource(R.string.settings_desc_home_server)
@@ -6727,6 +6769,7 @@ private fun tvSettingsPanelFacts(
             stringResource(R.string.settings_fact_loading_stats) to if (uiState.showLoadingStats) stringResource(R.string.on) else stringResource(R.string.off),
             stringResource(R.string.settings_fact_user_agent) to formatUserAgentPreview(uiState.customUserAgent, 40)
         )
+        DEVICE_SECTION -> devicePanelFacts()
         "stream_integrations" -> listOf(
             stringResource(R.string.settings_stream_search_mode) to if (uiState.streamSearchMode == StreamSearchMode.SEQUENTIAL) {
                 stringResource(R.string.settings_stream_search_mode_sequential)
@@ -6793,6 +6836,8 @@ private fun tvSettingsFocusedHelp(section: String, focusedIndex: Int): TvSetting
         "appearance" -> TvSettingsHelp(stringResource(R.string.interface_label), stringResource(R.string.settings_help_interface_desc))
         "profiles" -> TvSettingsHelp(stringResource(R.string.profiles), stringResource(R.string.settings_help_profiles_desc))
         "network" -> TvSettingsHelp(stringResource(R.string.network), stringResource(R.string.settings_desc_network))
+        DEVICE_SECTION -> deviceRowHelp(tvGeneralRowsForSection(section).getOrNull(focusedIndex))
+            .let { (title, description) -> TvSettingsHelp(title, description) }
         "stream_integrations" -> when (focusedIndex) {
             0 -> TvSettingsHelp(
                 stringResource(R.string.settings_stream_search_mode),
@@ -6969,7 +7014,8 @@ private fun TvGeneralSettingsRows(
     playbackCacheUsedBytes: Long = 0L,
     playbackCacheMaxBytes: Long = 0L,
     onPlaybackCacheSizeClick: () -> Unit = {},
-    onClearPlaybackCacheClick: () -> Unit = {}
+    onClearPlaybackCacheClick: () -> Unit = {},
+    onDeviceRow: (Int) -> Unit = {}
 ) {
     Column {
         tvGeneralRowsForSection(section).forEachIndexed { localIndex, rowId ->
@@ -7193,6 +7239,7 @@ private fun TvGeneralSettingsRows(
                     modifier = Modifier.settingsFocusSlot(localIndex)
                 )
                 in LIVE_AI_SUBS_ROWS -> LiveAiSubsTvRow(rowId, focusedIndex == localIndex, Modifier.settingsFocusSlot(localIndex))
+                in DEVICE_ROWS -> DeviceTvRow(rowId, focusedIndex == localIndex, onClick = { onDeviceRow(rowId) }, modifier = Modifier.settingsFocusSlot(localIndex))
             }
         }
     }

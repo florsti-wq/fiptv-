@@ -1327,11 +1327,14 @@ private fun NetflixFeaturedCard(
                         )
                 )
                 if (!logoUrl.isNullOrBlank()) {
+                    // ARVIO 2.6: das Logo wächst mit der Karte (halbe Breite, ein Drittel der Höhe)
                     CardClearLogo(
                         url = logoUrl,
+                        width = (width * 0.5f).coerceAtLeast(144.dp),
+                        height = (height * 0.32f).coerceAtLeast(40.dp),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(start = 16.dp, bottom = if (showProgress) 22.dp else 16.dp)
+                            .padding(start = 20.dp, bottom = if (showProgress) 24.dp else 18.dp)
                             .testTag("netflix_logo_${item.mediaType}_${item.id}")
                     )
                 } else {
