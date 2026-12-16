@@ -2420,6 +2420,7 @@ class HomeServerRepository @Inject constructor(
             sizeBytes = sizeBytes.takeIf { it > 0L },
             url = url,
             preview = previewMetadata(connection, item),
+            homeServerSession = playbackSession(connection, item, url),
             behaviorHints = StreamBehaviorHints(
                 cached = true,
                 filename = name.ifBlank { item.name },
@@ -2982,6 +2983,31 @@ class HomeServerRepository @Inject constructor(
         }
     }
 
+    // ARVIO 2.6 (#1189): Jellyfin/Emby-Sitzung für die Wiedergabe-Meldung
+    private fun HomeServerMediaSource.playbackSession(
+        connection: HomeServerConnection,
+        item: HomeServerItem,
+        url: String
+    ): com.arflix.tv.data.model.HomeServerPlaybackSession? {
+        if (connection.serverKind != HomeServerKind.JELLYFIN && connection.serverKind != HomeServerKind.EMBY) return null
+        if (item.id.isBlank()) return null
+        val parsed = url.toHttpUrlOrNull()
+        val sessionId = parsed?.queryParameterNames
+            ?.firstOrNull { it.equals("PlaySessionId", ignoreCase = true) }
+            ?.let { parsed.queryParameter(it) }
+            ?.takeIf { it.isNotBlank() }
+            ?: playSessionId.takeIf { it.isNotBlank() }
+            .orEmpty()
+        return com.arflix.tv.data.model.HomeServerPlaybackSession(
+            serverUrl = connection.serverUrl,
+            itemId = item.id,
+            mediaSourceId = id,
+            playSessionId = sessionId,
+            playMethod = homeServerPlayMethod(url),
+            headers = playbackHeaders(connection)
+        )
+    }
+
     private data class HomeServerMediaSource(
         val id: String,
         val key: String,
@@ -3039,4 +3065,16 @@ internal object HomeServerRegexes {
     setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
 )
     val PLEX_CONNECTION_REGEX = Regex("""<Connection\b([^>]*)/?\s*>""", RegexOption.IGNORE_CASE)
+}
+
+
+/** ARVIO 2.6: Jellyfin/Emby PlayMethod for a negotiated stream URL, as shown in the server's dashboard. */
+internal fun homeServerPlayMethod(url: String): String {
+    val parsed = url.toHttpUrlOrNull() ?: return "DirectPlay"
+    val path = parsed.encodedPath.lowercase(Locale.US)
+    if (path.endsWith(".m3u8") || "/hls" in path || "transcod" in path) return "Transcode"
+    val static = parsed.queryParameterNames
+        .firstOrNull { it.equals("Static", ignoreCase = true) }
+        ?.let { parsed.queryParameter(it) }
+    return if (static != null && !static.equals("true", ignoreCase = true)) "DirectStream" else "DirectPlay"
 }

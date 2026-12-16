@@ -254,7 +254,9 @@ data class StreamSource(
     val youTubeAudioUrl: String? = null,
     val youTubeFallbackUrl: String? = null,
     // The playlist or portal an IPTV VOD source came from; the URL that plays can't tell.
-    val iptvSourceId: String? = null
+    val iptvSourceId: String? = null,
+    // ARVIO 2.6: Jellyfin/Emby – what the player reports to the server so the play shows as a session.
+    val homeServerSession: HomeServerPlaybackSession? = null
 ) : Serializable
 
 enum class StreamPreviewKind { JELLYFIN, PLEX, EMBY, WEBVTT, IMAGE_HLS, BIF }
@@ -443,3 +445,18 @@ data class QualityFilterConfig(
     val enabled: Boolean = true, // Enable/disable filter without deleting
     val createdAt: Long = System.currentTimeMillis()
 ) : Serializable
+
+
+/**
+ * ARVIO 2.6: A Jellyfin/Emby stream as the server knows it. The player reports start, progress and
+ * stop with these ids (POST /Sessions/Playing...). Headers carry the user's token: never log or persist them.
+ */
+@androidx.compose.runtime.Immutable
+data class HomeServerPlaybackSession(
+    val serverUrl: String,
+    val itemId: String,
+    val mediaSourceId: String,
+    val playSessionId: String,
+    val playMethod: String,
+    val headers: Map<String, String> = emptyMap()
+) : java.io.Serializable

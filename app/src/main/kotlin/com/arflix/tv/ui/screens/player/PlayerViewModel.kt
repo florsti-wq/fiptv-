@@ -333,7 +333,8 @@ class PlayerViewModel @Inject constructor(
     private val streamIntegrationRepository: StreamIntegrationRepository,
     private val recentPlayedSourceRepository: RecentPlayedSourceRepository,
     private val kidsContentFilter: KidsContentFilter,
-    val idleReturnCoordinator: com.arflix.tv.data.repository.IdleReturnCoordinator
+    val idleReturnCoordinator: com.arflix.tv.data.repository.IdleReturnCoordinator,
+    private val homeServerSessionReporter: com.arflix.tv.data.repository.HomeServerSessionReporter? = null
 ) : ViewModel() {
 
     /** Whether the active profile may play this title; always true outside a kids profile. */
@@ -744,6 +745,8 @@ class PlayerViewModel @Inject constructor(
         stopAudioSync()
         audioSyncInstance?.release()
         audioSyncInstance = null
+        // ARVIO 2.6: offene Jellyfin/Emby-Sitzung schließen
+        homeServerSessionReporter?.onStopped(lastKnownPositionMs.takeIf { it > 0L })
         super.onCleared()
     }
 
@@ -8099,6 +8102,14 @@ class PlayerViewModel @Inject constructor(
         playbackState: Int,
         closing: Boolean = false
     ): Job? {
+        // ARVIO 2.6: Jellyfin/Emby zählen eine Wiedergabe nur, wenn die App sie meldet (nicht im Inkognito-Modus)
+        if (!com.arflix.tv.fiptv.FiptvIncognito.enabled) {
+            if (closing || playbackState == Player.STATE_ENDED) {
+                homeServerSessionReporter?.onStopped(position)
+            } else {
+                homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying)
+            }
+        }
         if (progressDiscardedForIdle || duration <= 0) return null
         // fIPTV: Inkognito – nichts merken, nichts melden
         if (com.arflix.tv.fiptv.FiptvIncognito.enabled) return null
