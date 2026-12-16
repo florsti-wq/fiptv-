@@ -393,6 +393,7 @@ class PlayerViewModel @Inject constructor(
     // Automatic writers are gated at their entry points, never by rewriting StateFlow emissions.
     // Explicit AI, Find best match, subtitles off, and media/source changes release the lock.
     private var userLockedSubtitleKey: String? = null
+    private var currentPickedSource: PickedSourceHandoff.Picked? = null
     private var playbackSessionStartTime: Long = 0L
     private val recentSourcePlayTracker = RecentSourcePlayTracker()
     private var recentSourceLoad: Deferred<RecentPlayedSource?>? = null
@@ -1000,7 +1001,16 @@ class PlayerViewModel @Inject constructor(
             )
 
             val providedIsMagnet = providedStreamUrl?.startsWith("magnet:", ignoreCase = true) == true
-            val providedStreamCandidate = providedStreamUrl
+            // fIPTV (ARVIO 2.6 #1168): die auf der Detailseite gewählte Quelle mit Format-Hinweisen und Geschwistern
+            val pickedSource = (
+                PickedSourceHandoff.take(providedStreamUrl)
+                    ?: currentPickedSource?.takeIf { it.stream.url?.trim() == providedStreamUrl?.trim() }
+                )
+                ?.takeUnless { providedIsMagnet }
+            currentPickedSource = pickedSource
+            val providedStreamCandidate = pickedSource?.stream
+                ?.let { picked -> picked.copy(iptvSourceId = providedIptvSourceId ?: picked.iptvSourceId) }
+                ?: providedStreamUrl
                 ?.takeUnless { providedIsMagnet }
                 ?.let { url ->
                     StreamSource(
@@ -1106,11 +1116,16 @@ class PlayerViewModel @Inject constructor(
                     return@launch
                 }
 
+                val providedStreams = when {
+                    resolvedProvidedStream == null -> emptyList()
+                    pickedSource != null -> pickedSourceListFor(pickedSource, resolvedProvidedStream)
+                    else -> listOf(resolvedProvidedStream)
+                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     isLoadingStreams = false,
                     sourceSearchActive = true,
-                    streams = listOfNotNull(resolvedProvidedStream),
+                    streams = providedStreams,
                     selectedStream = resolvedProvidedStream,
                     selectedStreamUrl = resolvedProvidedUrl,
                     savedPosition = resumeData.positionMs

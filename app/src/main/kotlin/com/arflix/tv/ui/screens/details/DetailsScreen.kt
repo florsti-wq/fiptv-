@@ -1184,6 +1184,8 @@ fun DetailsScreen(
                 }
                 viewModel.recordPlayedEpisode(mediaId, identity)
                 if (identity != null) focusedSection = FocusSection.EPISODES
+                // fIPTV (ARVIO 2.6): ganze Quelle + Liste an den Player (Format-Hinweise, Ausweichquellen)
+                com.arflix.tv.ui.screens.player.PickedSourceHandoff.put(stream, uiState.streams)
                 onNavigateToPlayer(
                     mediaType, mediaId,
                     identity,

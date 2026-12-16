@@ -995,11 +995,11 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
         recordCurrentFailure: Boolean = true,
         reason: String = context.getString(R.string.player_fail_source_didnt_start)
     ): Boolean {
-        val streams = uiState.streams
+        val streams = latestUiState.streams
         return if (streams.size <= 1) {
             sourceFailoverLog(
-                "no next source after ${uiState.selectedStream.failoverSummary()} reason=$reason " +
-                    "sources=${streams.size} searching=${uiState.sourceSearchActive}"
+                "no next source after ${latestUiState.selectedStream.failoverSummary()} reason=$reason " +
+                    "sources=${streams.size} searching=${latestUiState.sourceSearchActive}"
             )
             viewModel.onFailoverAttempt(success = false)
             false
@@ -1011,14 +1011,14 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                     candidate.url?.isNotBlank() == true &&
                         viewModel.isEligibleForAutomaticPlayback(candidate) &&
                         idx !in triedStreamIndexes &&
-                        canTryFailoverSource(candidate, uiState.selectedStream, uiState.selectedStreamUrl, placeholderRequests) &&
+                        canTryFailoverSource(candidate, latestUiState.selectedStream, latestUiState.selectedStreamUrl, placeholderRequests) &&
                         (skipAddonId.isNullOrBlank() || candidate.addonId != skipAddonId) &&
                         !viewModel.isPlaybackHostTemporarilyBad(candidate)
                 } ?: -1
 
             if (nextIndex < 0) {
                 sourceFailoverLog(
-                    "no next source after ${uiState.selectedStream.failoverSummary()} reason=$reason " +
+                    "no next source after ${latestUiState.selectedStream.failoverSummary()} reason=$reason " +
                         "sources=${streams.size} tried=${triedStreamIndexes.size} " +
                         "blankUrl=${streams.count { it.url.isNullOrBlank() }} " +
                         "awaitingDownload=${streams.count(::isAwaitingDebridDownload)} " +
@@ -1030,14 +1030,14 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 false
             } else {
                 sourceFailoverLog(
-                    "switching source reason=$reason from=${uiState.selectedStream.failoverSummary()} " +
+                    "switching source reason=$reason from=${latestUiState.selectedStream.failoverSummary()} " +
                         "to=${streams[nextIndex].failoverSummary()} index=$currentStreamIndex->$nextIndex/${streams.size}"
                 )
                 viewModel.onFailoverAttempt(success = true)
                 autoAdvanceAttempts += 1
                 playbackStartupDiag(
                     "advancing source from index=$currentStreamIndex to index=$nextIndex " +
-                        "from=${uiState.selectedStream?.addonId}/${uiState.selectedStream?.quality}/${uiState.selectedStream?.size} " +
+                        "from=${latestUiState.selectedStream?.addonId}/${latestUiState.selectedStream?.quality}/${latestUiState.selectedStream?.size} " +
                         "to=${streams[nextIndex].addonId}/${streams[nextIndex].quality}/${streams[nextIndex].size}"
                 )
                 if (recordCurrentFailure) {
@@ -1386,6 +1386,8 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                     lastRenderedVideoFrameUs.set(presentationTimeUs)
                     playbackFrameRate.onFrame(presentationTimeUs, format.frameRate)
                 }
+                // fIPTV (ARVIO 2.6): kein Software-TrueHD auf 32-Bit-ARM (Absturz mitten im Film)
+                addAnalyticsListener(com.arflix.tv.ui.screens.player.engine.exoplayer.SoftwareTrueHdListener(this) { latestUiState.selectedStreamUrl.orEmpty() })
                 addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
                     override fun onVideoInputFormatChanged(
                         eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
@@ -1552,13 +1554,19 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                                     "timed out" in timeoutMessage ||
                                     "sockettimeout" in timeoutMessage ||
                                     "etimedout" in timeoutMessage
-                            val isTransientStartupReadError =
+                            // fIPTV (ARVIO 2.6): „Format nicht erkannt“ beim ersten Öffnen liegt an der Datei –
+                            // bei weiteren Quellen gleich wechseln statt ~45 s wiederholen.
+                            val isTransientStartupReadError = !(
+                                error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED &&
+                                    latestUiState.streams.size > 1
+                                ) && (
                                 error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                                     error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
                                     error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
                                     error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                                     error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
                                     isTimeoutError
+                                )
 
                             // For heavy sources, retry same source first instead of failing immediately.
                             if (!hasPlaybackStarted && heavy && isTimeoutError && startupSameSourceRetryCount < heavyStartupMaxRetries) {
@@ -7666,6 +7674,8 @@ private fun isLikelyHlsPlaybackUrl(url: String, stream: StreamSource?): Boolean 
     ) {
         return true
     }
+    // fIPTV (ARVIO 2.6 #1166): Addon sagt „HLS“, Adresse zeigt es nicht
+    if (streamHintsDeclareHls(url, stream)) return true
 
     val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
     val host = uri.host.orEmpty().lowercase()
