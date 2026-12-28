@@ -4,6 +4,8 @@
 // Daten (Netlify Blobs) liegen in D1, die Postgres-Datenbank (DATABASE_URL) bleibt dieselbe.
 import { functions } from "./functions.generated.mjs";
 import * as blobsModule from "./blobs-d1.cjs";
+import * as liveModule from "../../netlify-auth-site/netlify/functions/_live.js";
+import { AccountLive, openLive } from "./account-live.mjs";
 import * as sportsWarm from "../../netlify-auth-site/netlify/functions/sports-metadata-warm.mjs";
 
 function pick(mod) {
@@ -118,11 +120,14 @@ async function runFunction(name, request, url, ctx) {
   }
 }
 
+export { AccountLive };
+
 export default {
   async fetch(request, env, ctx) {
     bindEnv(env);
     const url = new URL(request.url);
     if (!env.URL && globalThis.process?.env) globalThis.process.env.URL = url.origin;
+    if (url.pathname === "/live") return openLive(request, env, liveModule.verifyLiveTicket || liveModule.default.verifyLiveTicket);
     const match = url.pathname.match(/^\/(?:\.netlify\/functions|api)\/([a-z0-9-]+)\/?/i);
     if (match) return runFunction(match[1], request, url, ctx);
     // Einmaliger Umzug der Daten von Netlify (nur aktiv, solange MIGRATE_TOKEN gesetzt ist)

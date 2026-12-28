@@ -22,16 +22,14 @@ function split(text) {
 }
 
 async function readValue(store, key) {
-  const head = await db().prepare("SELECT etag, metadata, parts FROM blobs WHERE store = ?1 AND key = ?2").bind(store, key).first();
+  // Eine einzige Abfrage: ein Lesen darf nie den neuen Kopf mit alten Teilen mischen, während ein anderes Gerät speichert.
+  const { results } = await db().prepare(
+    "SELECT b.etag, CASE WHEN COALESCE(p.part, 0) = 0 THEN b.metadata END AS metadata, p.data FROM blobs b " +
+    "LEFT JOIN blob_parts p ON p.store = b.store AND p.key = b.key WHERE b.store = ?1 AND b.key = ?2 ORDER BY p.part"
+  ).bind(store, key).all();
+  const head = results && results[0];
   if (!head) return null;
-  let text;
-  if (head.parts <= 1) {
-    const row = await db().prepare("SELECT data FROM blob_parts WHERE store = ?1 AND key = ?2 AND part = 0").bind(store, key).first();
-    text = row ? row.data : "";
-  } else {
-    const rows = await db().prepare("SELECT part, data FROM blob_parts WHERE store = ?1 AND key = ?2 ORDER BY part").bind(store, key).all();
-    text = (rows.results || []).map((r) => r.data).join("");
-  }
+  const text = results.map((row) => row.data ?? "").join("");
   let metadata = {};
   try { metadata = head.metadata ? JSON.parse(head.metadata) : {}; } catch { metadata = {}; }
   return { text, etag: head.etag, metadata };
@@ -48,42 +46,37 @@ function convert(text, type) {
   return text;
 }
 
-async function writeParts(store, key, text) {
-  const parts = split(text);
-  const stmts = [db().prepare("DELETE FROM blob_parts WHERE store = ?1 AND key = ?2").bind(store, key)];
-  parts.forEach((data, part) => {
-    stmts.push(db().prepare("INSERT INTO blob_parts (store, key, part, data) VALUES (?1, ?2, ?3, ?4)").bind(store, key, part, data));
-  });
-  await db().batch(stmts);
-  return parts.length;
-}
-
 async function write(store, key, text, options = {}) {
   const etag = newEtag();
   const metadata = JSON.stringify(options.metadata || {});
   const now = Date.now();
-  const partsCount = split(text).length;
-  let claimed;
+  const parts = split(text);
+  let head;
   if (options.onlyIfNew) {
-    const res = await db().prepare(
+    head = db().prepare(
       "INSERT INTO blobs (store, key, etag, metadata, parts, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(store, key) DO NOTHING"
-    ).bind(store, key, etag, metadata, partsCount, now).run();
-    claimed = (res.meta && res.meta.changes) > 0;
+    ).bind(store, key, etag, metadata, parts.length, now);
   } else if (options.onlyIfMatch) {
-    const res = await db().prepare(
+    head = db().prepare(
       "UPDATE blobs SET etag = ?3, metadata = ?4, parts = ?5, updated_at = ?6 WHERE store = ?1 AND key = ?2 AND etag = ?7"
-    ).bind(store, key, etag, metadata, partsCount, now, options.onlyIfMatch).run();
-    claimed = (res.meta && res.meta.changes) > 0;
+    ).bind(store, key, etag, metadata, parts.length, now, options.onlyIfMatch);
   } else {
-    await db().prepare(
+    head = db().prepare(
       "INSERT INTO blobs (store, key, etag, metadata, parts, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) " +
       "ON CONFLICT(store, key) DO UPDATE SET etag = excluded.etag, metadata = excluded.metadata, parts = excluded.parts, updated_at = excluded.updated_at"
-    ).bind(store, key, etag, metadata, partsCount, now).run();
-    claimed = true;
+    ).bind(store, key, etag, metadata, parts.length, now);
   }
-  if (!claimed) return { modified: false };
-  await writeParts(store, key, text);
-  return { modified: true, etag };
+  // Kopf und Teile in einer Transaktion. Hat die Bedingung nicht gegriffen, steht dort nicht unser etag
+  // und auch die Teile bleiben unberührt.
+  const ours = "EXISTS (SELECT 1 FROM blobs WHERE store = ?1 AND key = ?2 AND etag = ?3)";
+  const [claimed] = await db().batch([
+    head,
+    db().prepare(`DELETE FROM blob_parts WHERE store = ?1 AND key = ?2 AND ${ours}`).bind(store, key, etag),
+    ...parts.map((data, part) => db().prepare(
+      `INSERT INTO blob_parts (store, key, part, data) SELECT ?1, ?2, ?4, ?5 WHERE ${ours}`
+    ).bind(store, key, etag, part, data)),
+  ]);
+  return (claimed.meta && claimed.meta.changes) > 0 ? { modified: true, etag } : { modified: false };
 }
 
 function makeStore(name) {

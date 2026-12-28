@@ -122,6 +122,7 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
         }
         com.arflix.tv.network.initializeNetworkPlatform(this)
         super.onCreate()
+        com.arflix.tv.util.AppForeground.register(this)
         instance = this
         if (crashProcess) return
 

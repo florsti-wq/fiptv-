@@ -7,9 +7,10 @@ import { useCallback, useEffect } from "react";
 import { shouldRefreshAutomatically } from "../automaticRefresh";
 import { loadLocalAddons, normalizeAddons, saveLocalAddons } from "../addons";
 import { mergeCatalogs } from "../catalogs";
-import { getContinueWatching, pullCloudContinueWatchingDismissals, pullCloudPayload, pullCloudTrackingSelection, pullCloudWatchedKeys, pullCloudWatchlist, pullHomeServersOfOtherProfiles, saveCloudAddons, saveCloudTrackingSelection } from "../cloud";
+import { getContinueWatching, pullCloudContinueWatchingDismissals, pullCloudPayload, pullCloudTrackingSelection, pullCloudWatchedKeys, pullCloudWatchlist, pullHomeServersOfOtherProfiles, invalidateRawPayloadCache, liveChannelAccess, saveCloudAddons, saveCloudTrackingSelection } from "../cloud";
 import { completionTimes, includeIptvContinueWatching, mergePartialContinueWatching, mergeTrackerContinueWatching, pruneCompletedResume } from "../continueWatching";
 import { homeServerWatchState, mergeHomeServerProgress } from "../homeServerWatch";
+import { createLiveSyncSchedule, openLiveChannel } from "../fiptvLiveSync";
 import { episodeAvailabilityKey } from "../episodeAvailability";
 import { savePlaylists } from "../iptv";
 import { dedupeMedia, historyToItem, hydrateTraktItems, traktItemToMedia, traktPlaybackToMedia } from "../mappers";
@@ -500,5 +501,53 @@ export function useRefreshTriggers(store: StoreCore & Pick<ReturnType<typeof use
       document.removeEventListener("visibilitychange", refreshOnReturn);
     };
   }, [cloudProfilesHydrated, refreshData, section, view]);
+
+  // fIPTV Sofort-Sync: hört zu, solange das Fenster sichtbar ist. Während ein Film oder Sender
+  // läuft oder schon geladen wird, wartet das Nachladen.
+  const accountId = auth?.userId;
+  useEffect(() => {
+    if (view !== "app" || !accountId || !cloudProfilesHydrated) return undefined;
+    const schedule = createLiveSyncSchedule();
+    let channel: ReturnType<typeof openLiveChannel> | null = null;
+    let timer: number | undefined;
+    const run = () => {
+      window.clearTimeout(timer);
+      const wait = schedule.delayMs();
+      if (wait === null) return;
+      const busy = playingRef.current || Boolean(refreshInFlightRef.current);
+      if (wait > 0 || busy) { timer = window.setTimeout(run, Math.max(wait, busy ? 2_000 : 0)); return; }
+      schedule.readStarted();
+      invalidateRawPayloadCache();
+      void refreshData(undefined, true).catch(() => undefined).finally(() => { schedule.readEnded(); if (channel) run(); });
+    };
+    const follow = () => {
+      if (document.visibilityState !== "visible") {
+        channel?.close();
+        channel = null;
+        window.clearTimeout(timer);
+      } else if (!channel) {
+        let first = true;
+        channel = openLiveChannel({
+          access: () => liveChannelAccess(authClient),
+          onNews: (kind) => {
+            // Beim ersten Verbinden wurde gerade erst geladen (Start oder Rückkehr zum Fenster).
+            if (kind === "connected" && first && performance.now() - (lastRefreshStartedRef.current ?? -Infinity) < 30_000) { first = false; return; }
+            first = false;
+            schedule.request(kind === "progress");
+            run();
+          }
+        });
+        run();
+      }
+    };
+    follow();
+    document.addEventListener("visibilitychange", follow);
+    return () => {
+      document.removeEventListener("visibilitychange", follow);
+      channel?.close();
+      channel = null;
+      window.clearTimeout(timer);
+    };
+  }, [accountId, cloudProfilesHydrated, lastRefreshStartedRef, playingRef, refreshData, refreshInFlightRef, view]);
   return {  };
 }

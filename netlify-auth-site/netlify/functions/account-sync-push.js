@@ -11,6 +11,7 @@ const {
   appendSnapshotEvent
 } = require("./_backend");
 const { preserveWatchlistChanges } = require("./_watchlist-sync");
+const { changeKind, notifyAccountChanged } = require("./_live");
 const { mergeProfileList, mergeAccountFields } = require("./_sync-merge");
 
 const TRACKING_V2_FIELDS = [
@@ -233,6 +234,7 @@ exports.handler = async (event) => {
       }, { etag });
       if (!saved) continue;
       await appendSnapshotEvent(event, identity, saved);
+      await notifyAccountChanged(identity, { origin: body.clientId, kind: changeKind(storedPayloadOf(existing), storedPayloadOf(saved)) });
 
       return json(200, {
         accepted: true,

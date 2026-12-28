@@ -13,6 +13,15 @@ binding = "DB"
 database_name = "fiptv-sync"
 database_id = "D1_DATABASE_ID"
 
+# Sofort-Sync: ein Kanal je Konto (SQLite-Klasse = im Gratis-Tarif erlaubt)
+[[durable_objects.bindings]]
+name = "ACCOUNT_LIVE"
+class_name = "AccountLive"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AccountLive"]
+
 [assets]
 directory = "../netlify-auth-site/public-build"
 binding = "ASSETS"

@@ -2101,6 +2101,8 @@ async function saveSnapshotToBlobs(event, identity, snapshot, condition) {
 }
 
 async function appendSnapshotEvent(event, identity, snapshot) {
+  // fIPTV: Kein Gerät liest diese vollen Kopien; auf Cloudflare würden sie nur den Gratis-Speicher füllen.
+  if (globalThis.__FIPTV_ENV) return null;
   const stores = snapshotStores(event);
   const cursor = Date.now();
   const keys = snapshotKeys(identity);

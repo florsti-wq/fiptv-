@@ -2,6 +2,7 @@
 import * as f_account_delete_start from "../../netlify-auth-site/netlify/functions/account-delete-start.js";
 import * as f_account_delete_status from "../../netlify-auth-site/netlify/functions/account-delete-status.js";
 import * as f_account_delete_worker_background from "../../netlify-auth-site/netlify/functions/account-delete-worker-background.js";
+import * as f_account_live from "../../netlify-auth-site/netlify/functions/account-live.js";
 import * as f_account_sync_cursor from "../../netlify-auth-site/netlify/functions/account-sync-cursor.js";
 import * as f_account_sync_delta from "../../netlify-auth-site/netlify/functions/account-sync-delta.js";
 import * as f_account_sync_progress from "../../netlify-auth-site/netlify/functions/account-sync-progress.js";
@@ -54,6 +55,7 @@ export const functions = {
   "account-delete-start": f_account_delete_start,
   "account-delete-status": f_account_delete_status,
   "account-delete-worker-background": f_account_delete_worker_background,
+  "account-live": f_account_live,
   "account-sync-cursor": f_account_sync_cursor,
   "account-sync-delta": f_account_sync_delta,
   "account-sync-progress": f_account_sync_progress,

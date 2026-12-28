@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import okhttp3.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,7 +54,8 @@ enum class CloudSyncStatus { CONNECTED, RECONNECTING, NOT_SIGNED_IN }
 class RealtimeSyncManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cloudSyncRepository: CloudSyncRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val idleReturnCoordinator: IdleReturnCoordinator
 ) {
     companion object {
         private const val TAG = "RealtimeSync"
@@ -137,6 +139,7 @@ class RealtimeSyncManager @Inject constructor(
                     CloudSyncStatus.CONNECTED
                 }
             }
+            startLiveSync()
             return
         }
         _syncStatusFlow.value = CloudSyncStatus.RECONNECTING
@@ -150,6 +153,7 @@ class RealtimeSyncManager @Inject constructor(
     fun stop() {
         if (!isRunning.getAndSet(false)) return
         Log.i(TAG, "Stopping realtime sync")
+        liveSyncJob?.cancel()
         webSocket?.close(1000, "App stopping")
         webSocket = null
         heartbeatJob?.cancel()
@@ -159,6 +163,72 @@ class RealtimeSyncManager @Inject constructor(
         pendingWatchHistoryEmitJob?.cancel()
         tokenRefreshJob?.cancel()
         _syncStatusFlow.value = CloudSyncStatus.NOT_SIGNED_IN
+    }
+
+    // ── fIPTV Sofort-Sync (nach ARVIO 2.7, eigener Server) ───────────
+
+    private var liveSyncJob: Job? = null
+    private val _historyEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+
+    /** Ein anderes Gerät hat nur Weiterschauen/Gesehen geändert; die Startseite muss nicht ganz neu laden. */
+    val historyEvents: SharedFlow<Unit> = _historyEvents.asSharedFlow()
+
+    /** Hört zu, solange die App sichtbar ist, und holt den Konto-Stand, sobald ein anderes Gerät etwas gespeichert hat. */
+    private fun startLiveSync() {
+        liveSyncJob?.cancel()
+        liveSyncJob = scope.launch {
+            com.arflix.tv.util.AppForeground.visible.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                val schedule = LiveSyncSchedule(android.os.SystemClock::elapsedRealtime)
+                val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+                val accountChanged = AtomicBoolean(false)
+                fun request(isProgress: Boolean) {
+                    if (!isProgress) accountChanged.set(true)
+                    schedule.request(isProgress)
+                    wake.trySend(Unit)
+                }
+                coroutineScope {
+                    launch {
+                        LiveSyncChannel(
+                            client = wsClient,
+                            access = authRepository::getLiveChannel,
+                            // Nach jedem (Wieder-)Verbinden nachsehen, was inzwischen passiert ist.
+                            onConnected = { connected -> if (connected) request(isProgress = false) },
+                            onMessage = { message ->
+                                if (message is LiveSyncMessage.Changed && message.origin != authRepository.syncClientId) {
+                                    request(message.isProgress)
+                                }
+                            },
+                            clock = android.os.SystemClock::elapsedRealtime,
+                        ).run()
+                    }
+                    for (signal in wake) {
+                        while (true) {
+                            val wait = schedule.delayMs() ?: break
+                            if (wait > 0L) { delay(wait); continue }
+                            // Ein laufender Film wird nie gestört; der Stand kommt gleich danach.
+                            if (idleReturnCoordinator.isPlayerOpen) { delay(2_000L); continue }
+                            schedule.readStarted()
+                            pullAfterLiveMessage(account = accountChanged.getAndSet(false))
+                            schedule.readEnded()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun pullAfterLiveMessage(account: Boolean) {
+        val before = cloudSyncRepository.appliedPayloadGeneration
+        try {
+            cloudSyncRepository.pullFromCloud()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Live sync pull failed: ${e.message}")
+        }
+        if (cloudSyncRepository.appliedPayloadGeneration == before) return
+        if (account) _accountSyncEvents.tryEmit(Unit) else _historyEvents.tryEmit(Unit)
     }
 
     // ── WebSocket Connection ────────────────────────────────────────
