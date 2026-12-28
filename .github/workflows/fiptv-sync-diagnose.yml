@@ -1,0 +1,29 @@
+# fIPTV: zeigt nur an, was in der Sync-Datenbank Platz belegt (liest nur, keine Inhalte oder Namen)
+name: fIPTV Sync-Datenbank ansehen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["pruefen/sync-diagnose"]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Belegung je Bereich
+        run: |
+          q() { npx --yes wrangler@4 d1 execute fiptv-sync --remote --json --command "$1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0];console.table(r.results);console.log("Größe",r.meta&&r.meta.size_after)})'; }
+          npx --yes wrangler@4 d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name==="fiptv-sync");require("fs").writeFileSync("wrangler.toml",`name="x"\n[[d1_databases]]\nbinding="DB"\ndatabase_name="fiptv-sync"\ndatabase_id="${d.uuid}"\n`)})'
+          q "SELECT store, COUNT(*) AS eintraege, SUM(parts) AS teile, datetime(MIN(updated_at)/1000,'unixepoch') AS erster, datetime(MAX(updated_at)/1000,'unixepoch') AS letzter FROM blobs GROUP BY store ORDER BY teile DESC"
+          q "SELECT store, COUNT(*) AS teile, ROUND(SUM(LENGTH(data))/1048576.0,1) AS mio_zeichen, ROUND(MAX(LENGTH(data))/1024.0) AS groesster_kb FROM blob_parts GROUP BY store ORDER BY mio_zeichen DESC"
+          q "SELECT date(updated_at/1000,'unixepoch') AS tag, COUNT(*) AS kopien FROM blobs WHERE store='account-sync-events' GROUP BY tag ORDER BY tag DESC LIMIT 12"
+          q "SELECT store, COUNT(*) AS kaputt FROM blobs b WHERE (SELECT COUNT(*) FROM blob_parts p WHERE p.store=b.store AND p.key=b.key) <> b.parts GROUP BY store"
