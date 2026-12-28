@@ -29,10 +29,13 @@ import com.arflix.tv.data.model.Subtitle
 import com.arflix.tv.data.repository.AddonNotice
 import com.arflix.tv.data.repository.YouTubeCollection
 import com.arflix.tv.data.repository.KidsContentFilter
+import com.arflix.tv.data.repository.homeServerNotices
+import com.arflix.tv.data.repository.isHomeServerFile
 import com.arflix.tv.data.repository.MediaRepository
 import com.arflix.tv.data.repository.HomeServerRepository
 import com.arflix.tv.data.repository.PlaybackTelemetryRepository
 import com.arflix.tv.data.repository.ProfileManager
+import com.arflix.tv.data.repository.ProgressiveStreamResult
 import com.arflix.tv.data.repository.RecentPlayedSourceRepository
 import com.arflix.tv.data.repository.SkipInterval
 import com.arflix.tv.data.repository.SkipIntroRepository
@@ -59,6 +62,7 @@ import com.arflix.tv.util.Constants
 import com.arflix.tv.util.EpisodeAvailability
 import com.arflix.tv.util.ForcedSubtitles
 import com.arflix.tv.util.normalizeLanguageCode
+import com.arflix.tv.util.subtitleLanguageServes
 import com.arflix.tv.util.fallbackAdjacentEpisodeIdentity
 import com.arflix.tv.util.adjacentTmdbEpisodeIdentity
 import com.arflix.tv.data.repository.effectiveSettingsDataStore as settingsDataStore
@@ -223,6 +227,8 @@ data class PlayerUiState(
     val sourceBadgeLanguage: String? = null,
     // Addon messages ("[❌] Comet — invalid API key") listed under the sources in the source menu.
     val addonNotices: List<AddonNotice> = emptyList(),
+    /** Connected home servers that cannot be reached or want a new sign-in. */
+    val homeServerNotices: List<AddonNotice> = emptyList(),
     val preferredSubtitleLang: String = "",
     val secondarySubtitleLang: String = "",
     val frameRateMatchingMode: String = "Off",
@@ -473,6 +479,8 @@ class PlayerViewModel @Inject constructor(
     // "Preload Subtitles" mode (read once per video load, like the AI flags).
     private var subtitlePreloadEnabled = false
     private var subtitlePreloadJob: Job? = null
+    private var subtitlePreloadKeys: Set<String> = emptySet()
+    private var nextEpisodePrefetchJob: Job? = null
     private var aiApiKey = ""
     private var aiModel = SubtitleAiModel.GROQ_LLAMA_70B
     private var aiRemoveHearingImpaired = true
@@ -652,10 +660,13 @@ class PlayerViewModel @Inject constructor(
     private var lastActiveSkipType: String? = null
     private var skipIntervalsJob: kotlinx.coroutines.Job? = null
     private var activeSkipRequestKey: String? = null
+    private var movieSkipDurationMs = 0L
 
     private val SKIP_INTERVAL_SHOW_EARLY_MS = 1_200L
     private val SKIP_INTERVAL_END_GUARD_MS = 500L
     private val SKIP_INTERVAL_MIN_VISIBLE_MS = 250L
+    private val MOVIE_SKIP_DURATION_SETTLE_MS = 2_000L
+    private val MOVIE_SKIP_SAME_DURATION_MS = 2_000L
 
     private val SCROBBLE_UPDATE_INTERVAL_MS = 20_000L
     private val FIRST_SCROBBLE_HEARTBEAT_DELAY_MS = 5_000L
@@ -1003,6 +1014,17 @@ class PlayerViewModel @Inject constructor(
                 subtitlePreloadComplete = normalizeLanguage(preferredSub).isBlank()
             )
 
+            // Subtitles are needed before the video may start (preload mode), so ask for them now:
+            // the answers come in while the source is searched or its link resolved.
+            if (!isYouTubeVideo() && !currentIsLiveStreamPlayback) {
+                streamRepository.warmSubtitles(
+                    mediaType = mediaType,
+                    imdbId = currentImdbId ?: mediaRepository.getCachedImdbId(mediaType, mediaId),
+                    season = seasonNumber,
+                    episode = episodeNumber
+                )
+            }
+
             val providedIsMagnet = providedStreamUrl?.startsWith("magnet:", ignoreCase = true) == true
             // fIPTV (ARVIO 2.6 #1168): die auf der Detailseite gewählte Quelle mit Format-Hinweisen und Geschwistern
             val pickedSource = (
@@ -1238,31 +1260,7 @@ class PlayerViewModel @Inject constructor(
                         if (cachedImdbId.isNullOrBlank()) {
                             mediaRepository.cacheImdbId(mediaType, mediaId, imdbId)
                         }
-                        val fetchedSubs = runCatching {
-                            streamRepository.fetchSubtitlesForSelectedStream(
-                                mediaType = mediaType,
-                                imdbId = imdbId,
-                                season = seasonNumber,
-                                episode = episodeNumber,
-                                stream = null,
-                                softDeadlineMs = subtitleFetchSoftDeadline(),
-                                onPendingAddons = pendingSubtitleAddonsReporter()
-                            )
-                        }.getOrDefault(emptyList())
-
-                        val mergedSubs = filterSubsByPreferredLanguage(
-                            (_uiState.value.subtitles + fetchedSubs)
-                                .filter { it.isEmbedded || it.url.isNotBlank() }
-                                .distinctBy { if (it.isEmbedded) it.id else "${it.id}|${it.url}" }
-                        )
-
-                        _uiState.value = _uiState.value.copy(
-                            subtitles = mergedSubs,
-                            isLoadingSubtitles = false
-                        )
-                        preloadSubtitles(mergedSubs)
-
-                        scheduleSubtitleSelection(currentOriginalLanguage)
+                        loadAddonSubtitles(imdbId)
                     } else {
                         // No IMDb id → addon subs can't be fetched, but the selection flow must
                         // still run: embedded tracks and the AI option exist regardless. Silently
@@ -1340,6 +1338,14 @@ class PlayerViewModel @Inject constructor(
                     mediaRepository.cacheImdbId(mediaType, mediaId, imdbId)
                 }
                 currentImdbId = imdbId
+                // Download the subtitles while the sources are searched: by the time one is picked
+                // the player no longer has to wait for them.
+                if (subtitlePreloadEnabled && !isYouTubeVideo() && !currentIsLiveStreamPlayback) {
+                    subtitleRefreshJob?.cancel()
+                    subtitleRefreshJob = viewModelScope.launch {
+                        loadAddonSubtitles(effectiveStreamId, select = false)
+                    }
+                }
                 // Never block source loading on title hydration from TMDB.
                 // Fetch skip intervals in background. This should never block playback.
                 launch {
@@ -1563,33 +1569,11 @@ class PlayerViewModel @Inject constructor(
                             selectStream(targetSelection)
                         }
 
-                        // Apply subtitle preference in background (non-blocking)
-                        subtitleRefreshJob?.cancel()
-                        subtitleRefreshJob = launch {
-                            val fetchedSubs = runCatching {
-                                streamRepository.fetchSubtitlesForSelectedStream(
-                                    mediaType = mediaType,
-                                    imdbId = effectiveStreamId,
-                                    season = seasonNumber,
-                                    episode = episodeNumber,
-                                    stream = null,
-                                    softDeadlineMs = subtitleFetchSoftDeadline(),
-                                    onPendingAddons = pendingSubtitleAddonsReporter()
-                                )
-                            }.getOrDefault(emptyList())
-
-                            val mergedSubs = filterSubsByPreferredLanguage(
-                                (_uiState.value.subtitles + fetchedSubs)
-                                    .filter { it.isEmbedded || it.url.isNotBlank() }
-                                    .distinctBy { if (it.isEmbedded) it.id else "${it.id}|${it.url}" }
-                            )
-
-                            _uiState.value = _uiState.value.copy(
-                                subtitles = mergedSubs,
-                                isLoadingSubtitles = false
-                            )
-                            preloadSubtitles(mergedSubs)
-                            scheduleSubtitleSelection(currentOriginalLanguage)
+                        // Apply subtitle preference in background (non-blocking). A picked source
+                        // loads its own (selectStream), which needs an IMDb id.
+                        if (listedSelectedStream == null || imdbId.isNullOrBlank()) {
+                            subtitleRefreshJob?.cancel()
+                            subtitleRefreshJob = launch { loadAddonSubtitles(effectiveStreamId) }
                         }
                         return@launch
                     } else {
@@ -1748,15 +1732,12 @@ class PlayerViewModel @Inject constructor(
                             listOf(completed, total)
                         )
                     }
-                    val filteredSubtitles = filterSubsByPreferredLanguage(progressive.subtitles)
-
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isLoadingStreams = availability == PlayerAutoplayAvailability.SEARCHING,
                         sourceSearchActive = !progressive.isFinal || supplementalSourcesStillLoading,
                         streams = mergedStreams,
                         addonNotices = progressive.notices,
-                        subtitles = filteredSubtitles,
                         error = errorMessage,
                         isSetupError = availability == PlayerAutoplayAvailability.NO_SOURCES &&
                             streamingAddonCount == 0 && !pluginSearchStarted &&
@@ -1781,7 +1762,7 @@ class PlayerViewModel @Inject constructor(
                             !stream.url.isNullOrBlank()
                     }
                     // While the gate holds, only the recent source may start (see RecentSourceAutoplayGate).
-                    recentSourceGate.onStreams(mergedStreams)
+                    recentSourceGate.onStreams(mergedStreams, answeredAddonIds(progressive))
                     if (progressive.isFinal && !supplementalSourcesStillLoading) recentSourceGate.release()
                     val holdForRecentSource = recentSourceGate.isHolding(recentSourceClock())
                     val recentAutoplayStream = recentSourceGate.recentCandidate(autoplayStreams)
@@ -1872,33 +1853,11 @@ class PlayerViewModel @Inject constructor(
                     autoplaySelectBest(lastMergedStreams, preferredLanguage)
                 }
 
-                // Apply subtitle preference in background (non-blocking)
-                subtitleRefreshJob?.cancel()
-                subtitleRefreshJob = launch {
-                    val fetchedSubs = runCatching {
-                        streamRepository.fetchSubtitlesForSelectedStream(
-                            mediaType = mediaType,
-                            imdbId = effectiveStreamId,
-                            season = seasonNumber,
-                            episode = episodeNumber,
-                            stream = null,
-                            softDeadlineMs = subtitleFetchSoftDeadline(),
-                            onPendingAddons = pendingSubtitleAddonsReporter()
-                        )
-                    }.getOrDefault(emptyList())
-
-                    val mergedSubs = filterSubsByPreferredLanguage(
-                        (_uiState.value.subtitles + fetchedSubs)
-                            .filter { it.isEmbedded || it.url.isNotBlank() }
-                            .distinctBy { if (it.isEmbedded) it.id else "${it.id}|${it.url}" }
-                    )
-
-                    _uiState.value = _uiState.value.copy(
-                        subtitles = mergedSubs,
-                        isLoadingSubtitles = false
-                    )
-                    preloadSubtitles(mergedSubs)
-                    scheduleSubtitleSelection(currentOriginalLanguage)
+                // Apply subtitle preference in background (non-blocking). A picked source loads its
+                // own (selectStream), which needs an IMDb id.
+                if (listedSelectedStream == null || imdbId.isNullOrBlank()) {
+                    subtitleRefreshJob?.cancel()
+                    subtitleRefreshJob = launch { loadAddonSubtitles(effectiveStreamId) }
                 }
 
             } catch (e: Exception) {
@@ -2096,11 +2055,40 @@ class PlayerViewModel @Inject constructor(
         skipIntervalsJob = viewModelScope.launch {
             val intervals = skipIntroRepository.getSkipIntervals(imdbId, season, episode)
             if (activeSkipRequestKey != requestKey) return@launch
-            skipIntervals = intervals
-            // Force a recompute on the next position tick.
-            lastActiveSkipType = null
-            _uiState.value = _uiState.value.copy(activeSkipInterval = null, skipIntervals = intervals, skipIntervalDismissed = false)
+            applySkipIntervals(intervals)
         }
+    }
+
+    /** Movies need the length of the playing file, so they are looked up once playback knows it. */
+    private fun fetchMovieSkipIntervals(durationMs: Long) {
+        if (currentMediaType != MediaType.MOVIE || currentIsLiveStreamPlayback || isYouTubeVideo()) return
+        val mediaId = currentMediaId
+        if (activeSkipRequestKey?.startsWith("movie:") == true &&
+            kotlin.math.abs(durationMs - movieSkipDurationMs) <= MOVIE_SKIP_SAME_DURATION_MS
+        ) return
+        val requestKey = "movie:$mediaId:$durationMs"
+        activeSkipRequestKey = requestKey
+        movieSkipDurationMs = durationMs
+        skipIntervalsJob?.cancel()
+        // Another source of the same movie can be another cut: its times no longer apply.
+        applySkipIntervals(emptyList())
+        skipIntervalsJob = viewModelScope.launch {
+            // Some files only settle on their real length after a moment.
+            delay(MOVIE_SKIP_DURATION_SETTLE_MS)
+            val imdbId = currentImdbId
+                ?: mediaRepository.getCachedImdbId(MediaType.MOVIE, mediaId)
+                ?: resolveExternalIds(MediaType.MOVIE, mediaId).imdbId
+            val intervals = skipIntroRepository.getMovieSkipIntervals(imdbId, mediaId, durationMs)
+            if (activeSkipRequestKey == requestKey) applySkipIntervals(intervals)
+        }
+    }
+
+    private fun applySkipIntervals(intervals: List<SkipInterval>) {
+        if (intervals.isEmpty() && skipIntervals.isEmpty()) return
+        skipIntervals = intervals
+        // Force a recompute on the next position tick.
+        lastActiveSkipType = null
+        _uiState.value = _uiState.value.copy(activeSkipInterval = null, skipIntervals = intervals, skipIntervalDismissed = false)
     }
 
     /**
@@ -2114,8 +2102,10 @@ class PlayerViewModel @Inject constructor(
         playerTextTracksResolved = false
     }
 
-    fun onPlaybackPosition(positionMs: Long) {
+    /** [durationMs] is the length of the file that is playing, 0 while unknown or for a live stream. */
+    fun onPlaybackPosition(positionMs: Long, durationMs: Long = 0L) {
         lastKnownPositionMs = positionMs
+        if (durationMs > 0L) fetchMovieSkipIntervals(durationMs)
         updateActiveSkipInterval(positionMs)
     }
 
@@ -2306,7 +2296,7 @@ class PlayerViewModel @Inject constructor(
         val streamSrc = _uiState.value.selectedStream?.source.orEmpty()
 
         fun matchScore(sub: Subtitle): Int {
-            if (sub.isEmbedded) return 100
+            if (sub.isEmbedded || sub.isHomeServerFile) return 100
             return weightedSubtitleScore(streamSrc, sub.id)
         }
 
@@ -3194,7 +3184,7 @@ class PlayerViewModel @Inject constructor(
      * Select a stream for playback
      */
     fun selectStream(stream: StreamSource, resumePositionMs: Long? = null) {
-        subtitleMenuCandidates.entries.removeAll { it.value.isEmbedded }
+        subtitleMenuCandidates.entries.removeAll { it.value.isEmbedded || it.value.isHomeServerFile }
         streamSelectionJob?.cancel()
         playbackErrorReportJob?.cancel()
         listedSelectedStream = stream
@@ -3213,6 +3203,10 @@ class PlayerViewModel @Inject constructor(
                 error = null,
                 isSetupError = false
             )
+            // Runs alongside the link: subtitles matched to this exact file are ready with it.
+            if (!isYouTubeVideo() && !currentIsLiveStreamPlayback) {
+                streamRepository.warmSubtitles(currentMediaType, currentImdbId, currentSeason, currentEpisode, stream)
+            }
             val resolvedResult = runCatching {
                 streamRepository.resolveStreamForPlayback(stream)
             }
@@ -3346,7 +3340,10 @@ class PlayerViewModel @Inject constructor(
                 selectedStreamUrl = url,
                 savedPosition = requestedResumePosition ?: _uiState.value.savedPosition,
                 streamSelectionNonce = _uiState.value.streamSelectionNonce + 1,
-                subtitles = _uiState.value.subtitles.filterNot { it.isEmbedded },
+                // A home server's subtitle files belong to one version of the film, like built-in ones.
+                subtitles = _uiState.value.subtitles.filterNot {
+                    it.isEmbedded || (it.isHomeServerFile && it !in selectedOriginal.subtitles)
+                },
                 selectedSubtitle = null,
                 isAiTranslating = false,
                 subtitleSelectionNonce = _uiState.value.subtitleSelectionNonce + 1,
@@ -3369,43 +3366,7 @@ class PlayerViewModel @Inject constructor(
             val imdb = currentImdbId
             if (!imdb.isNullOrBlank()) {
                 subtitleRefreshJob?.cancel()
-                subtitleRefreshJob = viewModelScope.launch {
-                    val hintSubs = runCatching {
-                        streamRepository.fetchSubtitlesForSelectedStream(
-                            mediaType = currentMediaType,
-                            imdbId = imdb,
-                            season = currentSeason,
-                            episode = currentEpisode,
-                            stream = resolvedStream
-                        )
-                    }.getOrDefault(emptyList())
-
-                    val extraSubs = if (hintSubs.isNotEmpty()) {
-                        hintSubs
-                    } else {
-                        // Fallback for providers that do better without stream hints.
-                        runCatching {
-                            streamRepository.fetchSubtitlesForSelectedStream(
-                                mediaType = currentMediaType,
-                                imdbId = imdb,
-                                season = currentSeason,
-                                episode = currentEpisode,
-                                stream = null
-                            )
-                        }.getOrDefault(emptyList())
-                    }
-
-                    val existing = _uiState.value.subtitles
-                    val merged = filterSubsByPreferredLanguage(
-                        existing + extraSubs.filter { newSub ->
-                            newSub.url.isNotBlank() && existing.none { it.id == newSub.id || it.url == newSub.url }
-                        }
-                    )
-                    _uiState.value = _uiState.value.copy(subtitles = merged)
-                    preloadSubtitles(merged)
-
-                    scheduleSubtitleSelection(currentOriginalLanguage)
-                }
+                subtitleRefreshJob = viewModelScope.launch { loadAddonSubtitles(imdb, resolvedStream) }
             }
         }
     }
@@ -3468,8 +3429,22 @@ class PlayerViewModel @Inject constructor(
         }.getOrDefault(message.resourceId.toString())
     }
 
-    fun reportPlaybackError(message: PlayerMessage) {
+    /**
+     * The player runs again after an error (Play was pressed), so its message must not cover the picture.
+     * Returns whether there was such an error.
+     */
+    fun onPlaybackRecovered(): Boolean {
+        val reported = playerStoppedError ?: return false
+        playerStoppedError = null
         playbackErrorReportJob?.cancel()
+        if (_uiState.value.error == reported) dismissError()
+        return true
+    }
+
+    /** [playerStopped]: the player itself failed, unlike the watchdogs that report a running one. */
+    fun reportPlaybackError(message: PlayerMessage, playerStopped: Boolean = false) {
+        playbackErrorReportJob?.cancel()
+        playerStoppedError = message.takeIf { playerStopped }
         val current = _uiState.value
         val fallback = current.selectedStream?.youTubeFallbackUrl
         if (current.selectedStream?.addonId == YouTubeCollection.ADDON_ID && !fallback.isNullOrBlank()) {
@@ -7538,13 +7513,111 @@ class PlayerViewModel @Inject constructor(
     }
 
     /**
-     * Preload mode only: cap the addon-list wait at 10s — completed addons are harvested, the
-     * stragglers are cancelled and DROPPED for this playback (user decision: a slow addon should
-     * cost its own subs, not everyone's startup time). Null (classic wait-for-all) when the mode
-     * is off: with no prepare gate there is nothing to hold up, so dropping subs buys nothing.
+     * Fetches the title's addon subtitles, hands them to the player and, with [select], picks one.
+     * [stream] adds the file's own hash and size, for addons that match on those.
+     *
+     * In preload mode slow addons are not waited for: theirs join the menu when they arrive.
      */
-    private fun subtitleFetchSoftDeadline(): Long? =
-        if (subtitlePreloadEnabled) SUBTITLE_FETCH_SOFT_DEADLINE_MS else null
+    private suspend fun loadAddonSubtitles(imdbId: String, stream: StreamSource? = null, select: Boolean = true) {
+        val mediaType = currentMediaType
+        val season = currentSeason
+        val episode = currentEpisode
+        val target = targetSubtitleLangCode
+        val isUsable = { sub: Subtitle ->
+            !sub.isBitmap && sub.url.isNotBlank() && subtitleLanguageServes(normalizeLanguage(sub.lang), target)
+        }
+
+        suspend fun fetch(hinted: StreamSource?, waitForAll: Boolean): List<Subtitle> = try {
+            if (waitForAll) {
+                streamRepository.fetchSubtitlesForSelectedStream(mediaType, imdbId, season, episode, hinted)
+            } else {
+                streamRepository.fetchSubtitlesForSelectedStream(
+                    mediaType = mediaType,
+                    imdbId = imdbId,
+                    season = season,
+                    episode = episode,
+                    stream = hinted,
+                    softDeadlineMs = SUBTITLE_FETCH_SOFT_DEADLINE_MS,
+                    graceMs = SUBTITLE_FETCH_GRACE_MS,
+                    isUsable = isUsable,
+                    onPendingAddons = pendingSubtitleAddonsReporter()
+                )
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            emptyList()
+        }
+
+        // Some providers do better without the file's hash and size.
+        suspend fun fetchWithFallback(waitForAll: Boolean): List<Subtitle> =
+            fetch(stream, waitForAll).ifEmpty { if (stream != null) fetch(null, waitForAll) else emptyList() }
+
+        suspend fun addToMenu(found: List<Subtitle>): List<Subtitle> {
+            val merged = filterSubsByPreferredLanguage(
+                (_uiState.value.subtitles + found)
+                    .filter { it.isEmbedded || it.url.isNotBlank() }
+                    .distinctBy { if (it.isEmbedded) it.id else "${it.id}|${it.url}" }
+            )
+            _uiState.value = _uiState.value.copy(subtitles = merged, isLoadingSubtitles = false)
+            return merged
+        }
+
+        val waitForAll = !subtitlePreloadEnabled || target.isBlank()
+        val first = fetchWithFallback(waitForAll)
+        preloadSubtitles(addToMenu(first))
+        if (select) scheduleSubtitleSelection(currentOriginalLanguage)
+        if (waitForAll) return
+
+        val known = first.mapTo(HashSet()) { it.id to it.url }
+        val late = fetchWithFallback(waitForAll = true).filter { (it.id to it.url) !in known }
+        if (late.isEmpty()) return
+        val merged = addToMenu(late)
+        // Only when nothing usable came in time: re-picking otherwise swaps a running subtitle.
+        if (first.none(isUsable)) {
+            preloadSubtitles(merged)
+            if (select) scheduleSubtitleSelection(currentOriginalLanguage)
+        }
+    }
+
+    /**
+     * The "Up Next" prompt is on screen: look up [next]'s sources and subtitles now, so they are
+     * there when it starts. Only lists are fetched; no link is resolved.
+     */
+    fun prefetchNextEpisode(next: EpisodeIdentity) {
+        if (isYouTubeVideo()) return
+        val streamId = currentImdbId?.takeIf { it.isNotBlank() } ?: "tmdb:$currentMediaId"
+        nextEpisodePrefetchJob?.cancel()
+        nextEpisodePrefetchJob = viewModelScope.launch {
+            streamRepository.warmSubtitles(MediaType.TV, currentImdbId, next.tmdbSeason, next.tmdbEpisode)
+            try {
+                streamRepository.resolveEpisodeStreamsProgressive(
+                    imdbId = streamId,
+                    season = next.tmdbSeason,
+                    episode = next.tmdbEpisode,
+                    tmdbId = currentMediaId,
+                    tvdbId = currentTvdbId,
+                    genreIds = currentGenreIds,
+                    originalLanguage = currentOriginalLanguage,
+                    title = currentItemTitle,
+                    animeQueryOverride = next.kitsuQuery,
+                    nativeType = mediaRepository.addonNativeType(currentMediaId)
+                ).collect {}
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                AppLogger.breadcrumb(tag = "PlaybackTiming", message = "Next episode prefetch failed: ${e.message}", severity = "info")
+            }
+        }
+    }
+
+    /** Addons whose whole answer is in [progressive]. A list restored from cache answers nothing yet. */
+    private fun answeredAddonIds(progressive: ProgressiveStreamResult): Set<String> {
+        val searched = progressive.isFinal || progressive.completedAddons in 1 until progressive.totalAddons
+        if (!searched) return emptySet()
+        // Telegram adds its results in stages.
+        return progressive.streams.mapNotNullTo(HashSet()) { stream ->
+            stream.addonId.trim().takeIf { it.isNotBlank() && it != TELEGRAM_ADDON_ID }
+        }
+    }
 
     /** Streams the names of still-pending subtitle addons to the loading screen (preload mode). */
     private fun pendingSubtitleAddonsReporter(): ((List<String>) -> Unit)? =
@@ -7582,8 +7655,12 @@ class PlayerViewModel @Inject constructor(
             }
             return
         }
+        val keys = candidates.mapTo(HashSet()) { "${it.provider}|${it.id}|${it.lang}" }
+        if (subtitlePreloadJob?.isActive == true && subtitlePreloadKeys.containsAll(keys)) return
         subtitlePreloadJob?.cancel()
+        subtitlePreloadKeys = keys
         subtitlePreloadJob = viewModelScope.launch {
+            // Each file counts as soon as it is there: the prepare gate may stop waiting for the rest.
             val localized = candidates.map { sub ->
                 async(Dispatchers.IO) {
                     SubtitleSyncMatcher.loadRaw(sub.url, sub.lang)
@@ -7591,16 +7668,21 @@ class PlayerViewModel @Inject constructor(
                         ?.let { raw -> localizeSubtitle(sub, raw) }
                         ?.takeIf { it.url.startsWith("file:") }
                 }
+            }.map { download ->
+                async {
+                    download.await()?.also { local ->
+                        _uiState.value = _uiState.value.copy(
+                            preloadedSubtitles = (_uiState.value.preloadedSubtitles + local)
+                                .distinctBy { "${it.provider}|${it.id}|${it.lang}" }
+                        )
+                    }
+                }
             }.awaitAll().filterNotNull()
             android.util.Log.d(
                 "SubMatch",
                 "preload done: ${localized.size}/${candidates.size} candidates localized (target=$target)"
             )
-            _uiState.value = _uiState.value.copy(
-                preloadedSubtitles = (_uiState.value.preloadedSubtitles + localized)
-                    .distinctBy { "${it.provider}|${it.id}|${it.lang}" },
-                subtitlePreloadComplete = true
-            )
+            _uiState.value = _uiState.value.copy(subtitlePreloadComplete = true)
         }
     }
 
@@ -8107,7 +8189,7 @@ class PlayerViewModel @Inject constructor(
             if (closing || playbackState == Player.STATE_ENDED) {
                 homeServerSessionReporter?.onStopped(position)
             } else {
-                homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying)
+                homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying, duration)
             }
         }
         if (progressDiscardedForIdle || duration <= 0) return null
@@ -8481,6 +8563,7 @@ class PlayerViewModel @Inject constructor(
     private var iptvSkipCheckOnce = false
     private var iptvRecheckAfterBusy = false
     private var playbackErrorReportJob: Job? = null
+    private var playerStoppedError: PlayerMessage? = null
     private var primaryStreamResolutionFinal: Boolean = false
     private var lastTopPrewarmKey: String = ""
 
@@ -8536,6 +8619,17 @@ class PlayerViewModel @Inject constructor(
             .ifBlank { currentTitle }
             .ifBlank { mediaRepository.getCachedItem(mediaType, currentMediaId)?.title.orEmpty() }
 
+        // Beside the lookup, as a server that is off takes long to say so. Not part of this job: the
+        // sources of a working server must not wait for it.
+        val lookupMediaId = currentMediaId
+        val serverProblems = viewModelScope.async { streamRepository.homeServerConnectionProblems() }
+        viewModelScope.launch {
+            val notices = homeServerNotices(serverProblems.await()) { resId, server ->
+                com.arflix.tv.util.appText(context, mediaRepository.contentLanguage, resId, server)
+            }
+            if (currentMediaId == lookupMediaId) _uiState.value = _uiState.value.copy(homeServerNotices = notices)
+        }
+
         val sources = if (mediaType == MediaType.MOVIE) {
             streamRepository.resolveMovieHomeServerSources(
                 imdbId = imdbId,
@@ -8559,9 +8653,11 @@ class PlayerViewModel @Inject constructor(
         currentCoroutineContext().ensureActive()
         val validSources = sources.filter { !it.url.isNullOrBlank() }
         if (validSources.isEmpty()) {
+            val problem = withTimeoutOrNull(3_000L) { serverProblems.await() }?.firstOrNull()
             finishSupplementalSourceLookupIfReady(
                 currentJob = currentCoroutineContext()[Job],
-                errorMessage = PlayerMessage.Res(R.string.player_error_no_streams_media_servers)
+                errorMessage = problem?.let { PlayerMessage.Res(it.reason.messageRes, listOf(it.serverName)) }
+                    ?: PlayerMessage.Res(R.string.player_error_no_streams_media_servers)
             )
             return
         }
@@ -8860,8 +8956,11 @@ class PlayerViewModel @Inject constructor(
         // A REJECT verdict requires at least this many buffered (authored-timing) reference
         // intervals — realtime-only references systematically under-score synced subs (§2 skew).
         private const val MATCH_MIN_BUFFERED_FOR_REJECT = 4
-        // Preload mode: max wait for the addon subtitle lists before slow addons are dropped.
+        private const val TELEGRAM_ADDON_ID = "telegram_native"
+        // Preload mode: max wait for the addon subtitle lists before going on without slow addons.
         private const val SUBTITLE_FETCH_SOFT_DEADLINE_MS = 10_000L
+        // Once one addon delivered subtitles in the preferred language, the rest get this long.
+        private const val SUBTITLE_FETCH_GRACE_MS = 1_000L
         private const val MATCH_TRACK_SWITCH_SETTLE_MS = 1_500L // let the reference-track switch reach the renderer
         private const val MATCH_BUFFERED_REF_INTERVALS = 12  // max upcoming cues to read from the buffer per poll
         private const val MATCH_EMBEDDED_WAIT_MS = 8_000L    // grace period for async embedded tracks

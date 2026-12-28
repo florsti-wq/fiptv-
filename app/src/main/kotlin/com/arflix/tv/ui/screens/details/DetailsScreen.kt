@@ -1123,8 +1123,8 @@ fun DetailsScreen(
             TelegramSearchRow.NONE -> stringResource(R.string.telegram_search_row_none)
         }
         // Addon messages (AIOStreams "[❌] Comet …") are display-only rows like the Telegram row.
-        val selectorStreams = remember(uiState.streams, uiState.addonNotices, telegramRowLabel) {
-            val withNotices = uiState.streams + uiState.addonNotices.mapIndexed(::addonNoticeRow)
+        val selectorStreams = remember(uiState.streams, uiState.addonNotices, uiState.homeServerNotices, telegramRowLabel) {
+            val withNotices = uiState.streams + (uiState.addonNotices + uiState.homeServerNotices).mapIndexed(::addonNoticeRow)
             if (telegramRowLabel == null) withNotices
             else withNotices + TELEGRAM_SEARCH_ROW.copy(source = telegramRowLabel)
         }

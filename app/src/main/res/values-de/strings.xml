@@ -1949,4 +1949,9 @@
     <string name="fiptv_bg_brown">Schokobraun</string>
     <string name="fiptv_bg_graphite">Graphit</string>
     <string name="component_ctx_mark_show_watched">Ganze Serie als angesehen markieren</string>
+    <string name="homeserver_problem_sign_in">Die Anmeldung bei %1$s ist abgelaufen. Verbinde den Server in den Einstellungen erneut.</string>
+    <string name="homeserver_problem_unreachable">fIPTV kann %1$s nicht erreichen. Prüfe, ob der Server eingeschaltet ist und dieses Gerät sich mit ihm verbinden kann.</string>
+    <string name="homeserver_problem_refused">%1$s verweigert den Zugriff. Prüfe, ob dein Konto auf dem Server ihn nutzen darf.</string>
+    <string name="player_err_plex_refused">Plex hat die Wiedergabe abgelehnt. Außerhalb deines Heimnetzwerks verlangt Plex möglicherweise einen Plex Pass oder Remote Watch Pass.</string>
+    <string name="player_err_home_server_refused">%1$s hat die Wiedergabe abgelehnt. Prüfe, was dein Konto auf dem Server abspielen darf, oder verbinde den Server in den Einstellungen erneut.</string>
 </resources>

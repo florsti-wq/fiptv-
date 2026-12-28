@@ -1,0 +1,16 @@
+# Tests, die „fIPTV Android prüfen“ ausführt
+com.arflix.tv.player.dvmkv.*
+com.arflix.tv.ui.screens.player.PlayerRestartTest
+com.arflix.tv.ui.screens.player.PlaybackErrorRecoveryTest
+com.arflix.tv.ui.screens.player.RecentSourceAutoplayGateTest
+com.arflix.tv.ui.screens.player.engine.exoplayer.*
+com.arflix.tv.data.repository.SharedLookupsTest
+com.arflix.tv.data.repository.SubtitleFetchTimingTest
+com.arflix.tv.data.repository.SkipIntroRepositoryTest
+com.arflix.tv.data.repository.HomeServer*
+com.arflix.tv.data.repository.ContinueWatchingMergeTest
+com.arflix.tv.data.repository.TraktLocalWatchedSnapshotTest
+com.arflix.tv.data.repository.TraktContinueWatchingRefreshTest
+com.arflix.tv.data.repository.FiptvKeptChannelsTest
+com.arflix.tv.data.repository.IptvEpgIndexMigrationTest
+com.arflix.tv.data.repository.IptvStoreRegressionTest

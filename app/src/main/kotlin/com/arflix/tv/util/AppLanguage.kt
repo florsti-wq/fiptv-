@@ -80,6 +80,12 @@ fun localizedAppContext(context: Context, languageTag: String): Context {
     return context.createConfigurationContext(config)
 }
 
+/** Ein Text in der Sprache der App, für Code, der nur den Anwendungs-Kontext hat (der bleibt in der Systemsprache). */
+fun appText(context: Context, languageTag: String, @StringRes resId: Int, vararg args: Any): String = kotlin.runCatching {
+    val config = Configuration(context.resources.configuration).apply { setLocale(appLocale(languageTag)) }
+    context.createConfigurationContext(config).getString(resId, *args)
+}.getOrNull() ?: context.getString(resId, *args)
+
 /**
  * Translate [text] using Android string resources (XML-backed).
  * Covers every key from the old AppTranslations map. Unknown strings fall back to

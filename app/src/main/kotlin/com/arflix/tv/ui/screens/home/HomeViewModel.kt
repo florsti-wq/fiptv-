@@ -55,6 +55,7 @@ import com.arflix.tv.data.repository.CollectionTemplateManifest
 import com.arflix.tv.data.repository.WatchHistoryRepository
 import com.arflix.tv.data.repository.WatchlistRepository
 import com.arflix.tv.data.repository.sync.TrackingFeature
+import com.arflix.tv.data.repository.isHomeServerProgress
 import com.arflix.tv.util.AppLogger
 import com.arflix.tv.util.Constants
 import com.arflix.tv.util.DeviceType
@@ -387,6 +388,7 @@ class HomeViewModel @Inject constructor(
     private val traktSyncService: TraktSyncService,
     private val iptvRepository: IptvRepository,
     private val homeServerRepository: HomeServerRepository,
+    private val homeServerWatchSync: com.arflix.tv.data.repository.HomeServerWatchSync,
     private val watchHistoryRepository: WatchHistoryRepository,
     private val watchlistRepository: WatchlistRepository,
     private val cloudSyncRepository: CloudSyncRepository,
@@ -3010,6 +3012,7 @@ class HomeViewModel @Inject constructor(
      * restarts and updates the CW row independently when the data arrives.
      */
     private fun launchContinueWatchingFetch() {
+        importHomeServerWatchState()
         val ticket = continueWatchingRequests.claim(force = false) ?: return
         cwFetchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -4822,7 +4825,28 @@ class HomeViewModel @Inject constructor(
         loadHomeData()
     }
 
+    /** Picks up what was watched on the connected home servers with other apps; paced by the sync itself. */
+    private fun importHomeServerWatchState() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val changed = try {
+                homeServerWatchSync.importIfDue()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                AppLogger.w("HomeServerWatchSync", "Import failed: ${error.message}")
+                false
+            }
+            if (!changed) return@launch
+            withContext(Dispatchers.Main.immediate) {
+                refreshContinueWatchingOnly(force = true)
+                refreshWatchedBadges(force = true)
+            }
+            runCatching { cloudSyncRepository.markLocalStateDirtyNow() }
+        }
+    }
+
     fun refreshContinueWatchingOnly(force: Boolean = false) {
+        if (!force) importHomeServerWatchState()
         val ticket = continueWatchingRequests.claim(force) ?: return
         refreshContinueWatchingJob = viewModelScope.launch {
             try {

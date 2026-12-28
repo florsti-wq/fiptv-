@@ -168,6 +168,9 @@ export async function loadIptvChannels(playlists: IptvPlaylistEntry[]) {
   return (await loadIptvSnapshot(playlists)).channels;
 }
 
+/** fIPTV (nach ARVIO 2.7): zuletzt geladene Sender je Liste, falls sie einmal nicht antwortet. */
+const lastGoodChannels = new Map<string, IptvChannel[]>();
+
 export async function loadIptvSnapshot(
   playlists: IptvPlaylistEntry[],
   favoriteChannels: string[] = [],
@@ -182,7 +185,8 @@ export async function loadIptvSnapshot(
   const playlistErrors: NonNullable<IptvSnapshot["playlistErrors"]> = [];
   const channelSets = await Promise.all(
     enabled.map(async (playlist) => {
-      try {
+      const goodKey = `${playlist.id}|${playlist.m3uUrl.trim()}`;
+      const loadChannels = async (): Promise<IptvChannel[]> => {
         // Xtream playlists load API-first: the JSON API is faster than a huge
         // M3U text, provides category names + EPG channel ids, and yields HLS
         // (.m3u8) stream URLs the browser can actually play.
@@ -204,11 +208,16 @@ export async function loadIptvSnapshot(
         const xtreamChannels = isXtream ? [] : await fetchXtreamChannels(playlist, options).catch(() => []);
         if (xtreamChannels.length) return xtreamChannels;
         throw new Error("Playlist response did not contain any channels.");
+      };
+      try {
+        const loaded = await loadChannels();
+        lastGoodChannels.set(goodKey, loaded);
+        return loaded;
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not load playlist";
         playlistWarnings.push(`${playlist.name || playlist.m3uUrl}: ${message}`);
         playlistErrors.push({ playlistId: playlist.id, name: playlist.name || playlist.m3uUrl, message });
-        return [] as IptvChannel[];
+        return lastGoodChannels.get(goodKey) ?? [];
       }
     })
   );

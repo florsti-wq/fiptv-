@@ -12,6 +12,8 @@
     <string name="fiptv_nav_mediathek">Mediathek</string>
     <string name="fiptv_nav_youtube">YouTube</string>
     <string name="fiptv_nav_myfilms">Meine Filme</string>
+    <string name="introhater_attribution" translatable="false">Contains skip times from IntroHater (introhater.com), available under the ODbL.</string>
+    <string name="skipdb_attribution" translatable="false">Contains movie skip times from SkipDB (skipdb.tv), available under the Open Database License (opendatacommons.org/licenses/odbl/1-0).</string>
     <string name="fiptv_nav_sport">Sport</string>
     <string name="fiptv_nav_vod">Filme &amp; Serien</string>
     <string name="about_credits">About &amp; Credits</string>
@@ -292,7 +294,7 @@
     <string name="subtitle_hearing_sync_desc">When no subtitle matches, sync one to the audio (downloads a 74 MB speech model once)</string>
     <string name="subtitle_hearing_sync_desc_low_memory">When no subtitle matches, sync one to the audio (74 MB speech model, downloaded once). Off by default on low-memory devices</string>
     <string name="subtitle_preload_title">Preload Subtitles</string>
-    <string name="subtitle_preload_desc">Wait for subtitles before starting the video so switching them is instant</string>
+    <string name="subtitle_preload_desc">Download your subtitles in the background so switching them is instant</string>
     <string name="dv_compat_title">Dolby Vision Compatibility</string>
     <string name="dv_compat_desc">Play Dolby Vision releases as HDR10 when this device can\'t decode them</string>
     <string name="ai_remove_hi_title">Remove Hearing Impaired Text</string>
@@ -1715,6 +1717,12 @@
     <string name="settings_homeserver_code_expired">Activation code expired</string>
     <string name="settings_homeserver_reachable">Home Server is reachable</string>
     <string name="settings_homeserver_disconnected">Home Server disconnected</string>
+    <string name="homeserver_problem_sign_in">The sign-in for %1$s has expired. Connect it again in Settings.</string>
+    <string name="homeserver_problem_unreachable">fIPTV can\'t reach %1$s. Check that the server is on and that this device can connect to it.</string>
+    <string name="homeserver_problem_refused">%1$s refuses access. Check that your account on the server is allowed to use it.</string>
+    <string name="player_err_plex_refused">Plex refused to play this. Away from your home network Plex may ask for a Plex Pass or a Remote Watch Pass.</string>
+    <string name="player_err_home_server_refused">%1$s refused to play this. Check what your account on the server is allowed to play, or connect the server again in Settings.</string>
+    <string name="homeserver_problem_lines" translatable="false">%1$s\n%2$s</string>
 
     <!-- SettingsViewModel messages: Trakt, Simkl and sign-out -->
     <string name="settings_trakt_activation_failed_code">Trakt activation failed (%1$d)</string>

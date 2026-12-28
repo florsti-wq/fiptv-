@@ -1,6 +1,6 @@
 // Part of the player overlay (see components/player/PlayerOverlay.tsx).
 import { useState, useEffect, type RefObject, type Dispatch, type SetStateAction } from "react";
-import { type SkipSegment, fetchSkipSegments, activeSkipSegment, isCreditsSegment, upNextStartTime, skipSegmentLabel } from "@/lib/playerSkipSegments";
+import { type SkipSegment, fetchSkipSegments, fetchMovieSkipSegments, activeSkipSegment, isCreditsSegment, upNextStartTime, skipSegmentLabel } from "@/lib/playerSkipSegments";
 import { proxiedUrl } from "@/lib/http";
 import type { EpisodeInfo, MediaItem, StreamSource } from "@/lib/types";
 import { loadSeasonEpisodes } from "@/components/details/detailsLoaders";
@@ -25,6 +25,19 @@ export function useSkipAndUpNext({ booted, canAdvance, current, duration, ended,
     }).then((segments) => { if (!controller.signal.aborted) setSkipSegments(segments); }).catch(() => undefined);
     return () => controller.abort();
   }, [liveTv, item?.mediaType, item?.imdbId, episodeSeason, episodeNumber]);
+  // ARVIO 2.7: Filme – sobald die Länge dieser Datei bekannt ist (die Zeiten hängen von der Schnittfassung ab)
+  const movieSeconds = !liveTv && item?.mediaType === "movie" && Number.isFinite(duration) ? Math.round(duration) : 0;
+  useEffect(() => {
+    if (!movieSeconds || !item?.imdbId) return undefined;
+    setSkipSegments([]);
+    const imdbId = item.imdbId;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void fetchMovieSkipSegments({ imdbId, durationSeconds: movieSeconds }, { fetchJson, signal: controller.signal })
+        .then((segments) => { if (!controller.signal.aborted) setSkipSegments(segments); });
+    }, 1_500);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [movieSeconds, item?.imdbId]);
   const activeSkip = !liveTv && booted && !error ? activeSkipSegment(skipSegments, current * 1000) : null;
   // fIPTV: Intro überspringen, das dazulernt
   const fiptvIntro = liveTv ? null : introKey(item);
@@ -59,6 +72,8 @@ export function useSkipAndUpNext({ booted, canAdvance, current, duration, ended,
   }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
   const [skipDismissedKey, setSkipDismissedKey] = useState<string | null>(null);
   const activeSkipKey = activeSkip ? `${activeSkip.type}:${activeSkip.startMs}` : null;
+  // Zurück in einen übersprungenen Teil: der Knopf erscheint wieder, wie auf Android
+  useEffect(() => { if (!activeSkipKey) setSkipDismissedKey(null); }, [activeSkipKey]);
   const showSkip = Boolean(activeSkip) && activeSkipKey !== skipDismissedKey && !(isCreditsSegment(activeSkip!) && canAdvance);
   const skipNow = () => {
     const video = videoRef.current;

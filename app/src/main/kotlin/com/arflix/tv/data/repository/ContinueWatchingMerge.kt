@@ -6,6 +6,39 @@ import com.arflix.tv.data.model.SportsAddonCapabilities
 import com.arflix.tv.util.Constants
 import java.time.Instant
 
+/** Kept where the source goes: these entries were watched on the server itself, not played by ARVIO. */
+private const val HOME_SERVER_PROGRESS_KEY = "home_server_progress"
+
+/** Says nothing new about an entry of this device when it is this little later: ARVIO reports its own plays. */
+private const val HOME_SERVER_LAG_MS = 2 * 60_000L
+
+/** An entry that mirrors what a home server remembers, see `HomeServerWatchSync`. */
+internal val ContinueWatchingItem.isHomeServerProgress: Boolean get() = streamKey == HOME_SERVER_PROGRESS_KEY
+
+/** Null when there is too little progress to resume, or so much that it counts as watched. */
+internal fun HomeServerWatchEntry.toContinueWatchingItem(): ContinueWatchingItem? {
+    val isUpNext = positionMs <= 0L
+    val progress = if (durationMs > 0L) (positionMs * 100 / durationMs).toInt() else 0
+    if (!isUpNext && (progress >= Constants.WATCHED_THRESHOLD ||
+            (progress < Constants.MIN_PROGRESS_THRESHOLD && positionMs < 60_000L))) return null
+    return ContinueWatchingItem(
+        id = tmdbId,
+        title = title,
+        mediaType = mediaType,
+        progress = progress,
+        resumePositionSeconds = positionMs / 1000L,
+        durationSeconds = durationMs / 1000L,
+        season = season,
+        episode = episode,
+        episodeTitle = episodeTitle,
+        year = year?.toString().orEmpty(),
+        isUpNext = isUpNext,
+        streamKey = HOME_SERVER_PROGRESS_KEY,
+        streamAddonId = HomeServerRepository.ADDON_ID,
+        updatedAtMs = lastPlayedAtMs
+    )
+}
+
 /** Combines tracker results with profile-scoped resume data. */
 internal object ContinueWatchingMerge {
     private fun ContinueWatchingItem.showKey() = "${mediaType}:${id}"
@@ -59,8 +92,10 @@ internal object ContinueWatchingMerge {
         val localVod = freshestLocal.values.groupBy { it.showKey() }.values
             .map { it.maxWithOrNull(localRecency)!! }
             .filter { item ->
+                // A tracker does not hear of what was watched on the server itself.
+                val onServer = item.isHomeServerProgress
                 item.showKey() !in remoteShows &&
-                    (IptvVodSourceIds.isIptvVodAddonId(item.streamAddonId) || !item.addonNativeId.isNullOrBlank()) &&
+                    (IptvVodSourceIds.isIptvVodAddonId(item.streamAddonId) || !item.addonNativeId.isNullOrBlank() || onServer) &&
                     !SportsAddonCapabilities.isLiveStreamOrSportsItem(
                         mediaType = item.mediaType, id = item.id,
                         streamAddonId = item.streamAddonId, title = item.title,
@@ -70,10 +105,60 @@ internal object ContinueWatchingMerge {
                     (item.durationSeconds <= 0L ||
                         item.resumePositionSeconds.toDouble() / item.durationSeconds < Constants.WATCHED_THRESHOLD / 100.0) &&
                     (item.progress >= Constants.MIN_PROGRESS_THRESHOLD || item.resumePositionSeconds >= 60L ||
-                        (item.isUpNext && !item.addonNativeId.isNullOrBlank()))
+                        (item.isUpNext && (!item.addonNativeId.isNullOrBlank() || onServer)))
             }
-        return (mergedRemote + localVod).sortedByDescending { it.updatedAtMs }
+        // Watched further on the server than the tracker knows: that episode is where they are.
+        val aheadOnServer = freshestLocal.values
+            .filter { item ->
+                item.isHomeServerProgress && item.showKey() in remoteShows && remoteItems.none { remote ->
+                    remote.showKey() == item.showKey() &&
+                        (remote.exactKey() == item.exactKey() || remote.updatedAtMs + HOME_SERVER_LAG_MS >= item.updatedAtMs)
+                }
+            }
+            .associateBy { it.showKey() }
+        return (mergedRemote.filterNot { it.showKey() in aheadOnServer } + aheadOnServer.values + localVod)
+            .sortedByDescending { it.updatedAtMs }
     }
+
+    /**
+     * [local] with what the home servers remember. A server entry only replaces one of this device
+     * when it was watched later. [finishedAtMs] tells when a title was finished on a server. With
+     * [isComplete], every server answered in full: an earlier server entry that is no longer among
+     * [server] was finished or removed there, and goes.
+     */
+    fun mergeHomeServerProgress(
+        local: List<ContinueWatchingItem>,
+        server: List<ContinueWatchingItem>,
+        finishedAtMs: Map<WatchedTitle, Long>,
+        isComplete: Boolean
+    ): List<ContinueWatchingItem> {
+        val listed = server.mapTo(HashSet()) { it.exactKey() }
+        val merged = local.filterNot { item ->
+            val finishedAt = finishedAtMs[WatchedTitle(item.mediaType, item.id, item.season, item.episode)]
+            (finishedAt != null && finishedAt >= item.updatedAtMs) ||
+                (isComplete && item.isHomeServerProgress && item.exactKey() !in listed)
+        }.associateByTo(LinkedHashMap()) { it.showKey() }
+        server.sortedBy { it.updatedAtMs }.forEach { item ->
+            val existing = merged[item.showKey()]
+            if (existing == null || existing.isHomeServerProgress) {
+                merged[item.showKey()] = if (existing?.exactKey() == item.exactKey()) mergeVisuals(item, existing) else item
+            } else if (item.updatedAtMs > existing.updatedAtMs + HOME_SERVER_LAG_MS) {
+                merged[item.showKey()] = if (existing.exactKey() != item.exactKey()) item else mergeVisuals(
+                    // Resuming goes on with the source it was started with here.
+                    preferred = item.copy(
+                        streamKey = existing.streamKey,
+                        streamAddonId = existing.streamAddonId,
+                        streamTitle = existing.streamTitle
+                    ),
+                    fallback = existing
+                )
+            }
+        }
+        if (merged.values.toList() == local) return local
+        return merged.values.sortedByDescending { it.updatedAtMs }.take(Constants.MAX_CONTINUE_WATCHING)
+    }
+
+    data class WatchedTitle(val mediaType: MediaType, val id: Int, val season: Int?, val episode: Int?)
 
     /**
      * True when [local] holds a position the tracker has since overtaken, so it

@@ -33,6 +33,7 @@ import com.arflix.tv.data.repository.LauncherContinueWatchingRepository
 import com.arflix.tv.data.repository.PersonalListsRepository
 import com.arflix.tv.ui.components.PersonalListPicker
 import com.arflix.tv.data.repository.KidsContentFilter
+import com.arflix.tv.data.repository.homeServerNotices
 import com.arflix.tv.data.repository.MediaRepository
 import com.arflix.tv.data.repository.MdbExternalRating
 import com.arflix.tv.data.repository.MdbListRepository
@@ -129,6 +130,8 @@ data class DetailsUiState(
     val preferredAudioLanguage: String? = null,
     // Messages addons sent instead of sources (AIOStreams errors), listed under the sources.
     val addonNotices: List<AddonNotice> = emptyList(),
+    /** Connected home servers that cannot be reached or want a new sign-in. */
+    val homeServerNotices: List<AddonNotice> = emptyList(),
     // Toast
     val toastMessage: String? = null,
     val toastType: ToastType = ToastType.INFO,
@@ -909,8 +912,8 @@ class DetailsViewModel @Inject constructor(
                         // Prefetch streams in background as soon as IMDB ID is available.
                         // When the user presses Play or opens Sources, results are already
                         // cached in StreamRepository, so loading appears near-instant.
-                        val prefetchSeason = if (mediaType == MediaType.TV) (initialSeason ?: 1) else null
-                        val prefetchEpisode = if (mediaType == MediaType.TV) (initialEpisode ?: 1) else null
+                        val prefetchSeason = if (mediaType == MediaType.TV) initialSeason else null
+                        val prefetchEpisode = if (mediaType == MediaType.TV) initialEpisode else null
                         // Issue 2: dwell-gated (TV 1000ms / mobile 600ms + WiFi-only on
                         // mobile) so fast Similar-chain browsing does not fan out to
                         // every addon. Back-nav cancels via cancelStreamPrefetch().
@@ -2030,6 +2033,16 @@ class DetailsViewModel @Inject constructor(
         val requestMediaType = currentMediaType
         val requestMediaId = currentMediaId
         prefetchJob = viewModelScope.launch {
+            // Without an episode to open, look up the one the Play button starts. That is only
+            // known once the watch history has been read.
+            val target = if (requestMediaType != MediaType.TV) null else {
+                val state = if (season != null && episode != null) _uiState.value
+                    else _uiState.first { it.isPlaybackTargetReady }
+                val tmdbSeason = season ?: state.playTmdbSeason ?: 1
+                val tmdbEpisode = episode ?: state.playTmdbEpisode ?: 1
+                animeSeasonStructure?.identityForTmdb(tmdbSeason, tmdbEpisode)
+                    ?: EpisodeIdentity.canonical(tmdbSeason, tmdbEpisode)
+            }
             runCatching {
                 if (requestMediaType == MediaType.MOVIE) {
                     launch {
@@ -2055,12 +2068,12 @@ class DetailsViewModel @Inject constructor(
                             )
                         )
                     }
-                } else if (season != null && episode != null) {
+                } else if (target != null) {
                     launch {
                         streamRepository.resolveEpisodeHomeServerSources(
                             imdbId = imdbId,
-                            season = season,
-                            episode = episode,
+                            season = target.tmdbSeason,
+                            episode = target.tmdbEpisode,
                             title = _uiState.value.item?.title.orEmpty(),
                             tmdbId = requestMediaId,
                             tvdbId = _uiState.value.tvdbId,
@@ -2068,17 +2081,18 @@ class DetailsViewModel @Inject constructor(
                         )
                     }
                     val prefetchAirDate = _uiState.value.episodes
-                        .firstOrNull { it.seasonNumber == season && it.episodeNumber == episode }
+                        .firstOrNull { it.identity == target }
                         ?.airDate?.takeIf { it.isNotBlank() }
                     streamRepository.resolveEpisodeStreamsProgressive(
                         imdbId = imdbId,
-                        season = season,
-                        episode = episode,
+                        season = target.tmdbSeason,
+                        episode = target.tmdbEpisode,
                         tmdbId = currentMediaId,
                         tvdbId = _uiState.value.tvdbId,
                         genreIds = _uiState.value.item?.genreIds ?: emptyList(),
                         originalLanguage = _uiState.value.item?.originalLanguage,
                         title = _uiState.value.item?.title ?: "",
+                        animeQueryOverride = target.kitsuQuery,
                         airDate = prefetchAirDate,
                         nativeType = mediaRepository.addonNativeType(currentMediaId)
                     ).collect { progressive ->
@@ -2214,6 +2228,7 @@ class DetailsViewModel @Inject constructor(
             totalAddons = 0,
             streams = emptyList(),
             addonNotices = emptyList(),
+            homeServerNotices = emptyList(),
             streamsEpisodeIdentity = identity,
             recentSource = null,
             subtitles = emptyList(),
@@ -2290,6 +2305,14 @@ class DetailsViewModel @Inject constructor(
                     )
                 }
 
+                // Have the subtitle lists on their way while the user picks a source.
+                streamRepository.warmSubtitles(
+                    mediaType = requestMediaType,
+                    imdbId = resolvedImdbId,
+                    season = if (requestMediaType == MediaType.MOVIE) null else identity?.tmdbSeason ?: 1,
+                    episode = if (requestMediaType == MediaType.MOVIE) null else identity?.tmdbEpisode ?: 1
+                )
+
                 // Get current item's genre IDs and language for anime detection
                 val item = _uiState.value.item
                 val genreIds = item?.genreIds ?: emptyList()
@@ -2326,6 +2349,13 @@ class DetailsViewModel @Inject constructor(
                 val hasIptvVodProviders = vodEnabled && streamRepository.hasIptvVodProviders()
                 if (!isCurrentRequest()) return@launch
                 if (hasHomeServerConnections) {
+                    viewModelScope.launch {
+                        val problems = streamRepository.homeServerConnectionProblems()
+                        if (!isCurrentRequest()) return@launch
+                        _uiState.value = _uiState.value.copy(
+                            homeServerNotices = homeServerNotices(problems) { resId, server -> com.arflix.tv.util.appText(context, mediaRepository.contentLanguage, resId, server) }
+                        )
+                    }
                     homeServerAppendJob = viewModelScope.launch {
                         try {
                             appendHomeServerSourcesInBackground(

@@ -100,3 +100,11 @@ internal fun normalizeLanguageCode(lang: String): String {
         else -> lowerLang
     }
 }
+
+/**
+ * Ob Untertitel in [subtitleLang] für die Wunschsprache [target] taugen (beide schon normalisiert):
+ * eine regionale Fassung zählt für die Grundsprache, umgekehrt nicht.
+ */
+internal fun subtitleLanguageServes(subtitleLang: String, target: String): Boolean =
+    subtitleLang == target ||
+        (target.isNotEmpty() && '-' !in target && subtitleLang.substringBefore('-') == target)
