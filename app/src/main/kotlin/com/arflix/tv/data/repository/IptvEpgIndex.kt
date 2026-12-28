@@ -361,7 +361,7 @@ internal class IptvEpgIndex(context: Context, databaseName: String = DATABASE_NA
         if (fromKey.isBlank() || toKey.isBlank() || fromKey == toKey || idPrefixes.isEmpty()) return
         if (countPrograms(toKey) > 0) return
         val ofSource = idPrefixes.joinToString(" OR ") { "(channel_id >= ? AND channel_id < ?)" }
-        val prefixArgs = idPrefixes.flatMap { listOf(it, it + Char.MAX_VALUE) }.toTypedArray<Any>()
+        val prefixArgs = idPrefixes.flatMap { listOf(it, it.dropLast(1) + (it.last() + 1)) }.toTypedArray<Any>()
         writableDatabase.runInTransaction {
             execSQL("UPDATE OR REPLACE epg_channel_aliases SET source_key = ? WHERE source_key = ? AND ($ofSource)",
                 arrayOf<Any>(toKey, fromKey, *prefixArgs))

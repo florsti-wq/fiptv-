@@ -11,3 +11,6 @@ com.arflix.tv.data.repository.HomeServer*
 com.arflix.tv.data.repository.ContinueWatchingMergeTest
 com.arflix.tv.data.repository.TraktLocalWatchedSnapshotTest
 com.arflix.tv.data.repository.TraktContinueWatchingRefreshTest
+com.arflix.tv.data.repository.FiptvKeptChannelsTest
+com.arflix.tv.data.repository.IptvEpgIndexMigrationTest
+com.arflix.tv.data.repository.IptvStoreRegressionTest

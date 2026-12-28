@@ -211,7 +211,7 @@ internal class IptvChannelStore(context: Context) : SQLiteOpenHelper(
         if (sourceKey.isBlank() || idPrefix.isBlank()) return emptyList()
         return readableDatabase.rawQuery(
             "SELECT * FROM channels WHERE source_key = ? AND id >= ? AND id < ? ORDER BY ord",
-            arrayOf(sourceKey, idPrefix, idPrefix + Char.MAX_VALUE)
+            arrayOf(sourceKey, idPrefix, idPrefix.dropLast(1) + (idPrefix.last() + 1))
         ).use { cursor ->
             val cols = ColumnIndices(cursor)
             ArrayList<IptvChannel>(cursor.count).apply { while (cursor.moveToNext()) add(readChannel(cursor, cols)) }
