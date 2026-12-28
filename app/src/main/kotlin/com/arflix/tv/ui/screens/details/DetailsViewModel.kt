@@ -2353,7 +2353,7 @@ class DetailsViewModel @Inject constructor(
                         val problems = streamRepository.homeServerConnectionProblems()
                         if (!isCurrentRequest()) return@launch
                         _uiState.value = _uiState.value.copy(
-                            homeServerNotices = homeServerNotices(problems) { resId, server -> appText(resId, server) }
+                            homeServerNotices = homeServerNotices(problems) { resId, server -> com.arflix.tv.util.appText(context, mediaRepository.contentLanguage, resId, server) }
                         )
                     }
                     homeServerAppendJob = viewModelScope.launch {
