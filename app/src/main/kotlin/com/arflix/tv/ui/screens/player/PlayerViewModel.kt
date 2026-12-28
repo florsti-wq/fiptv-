@@ -29,6 +29,8 @@ import com.arflix.tv.data.model.Subtitle
 import com.arflix.tv.data.repository.AddonNotice
 import com.arflix.tv.data.repository.YouTubeCollection
 import com.arflix.tv.data.repository.KidsContentFilter
+import com.arflix.tv.data.repository.homeServerNotices
+import com.arflix.tv.data.repository.isHomeServerFile
 import com.arflix.tv.data.repository.MediaRepository
 import com.arflix.tv.data.repository.HomeServerRepository
 import com.arflix.tv.data.repository.PlaybackTelemetryRepository
@@ -60,6 +62,7 @@ import com.arflix.tv.util.Constants
 import com.arflix.tv.util.EpisodeAvailability
 import com.arflix.tv.util.ForcedSubtitles
 import com.arflix.tv.util.normalizeLanguageCode
+import com.arflix.tv.util.subtitleLanguageServes
 import com.arflix.tv.util.fallbackAdjacentEpisodeIdentity
 import com.arflix.tv.util.adjacentTmdbEpisodeIdentity
 import com.arflix.tv.data.repository.effectiveSettingsDataStore as settingsDataStore
@@ -224,6 +227,8 @@ data class PlayerUiState(
     val sourceBadgeLanguage: String? = null,
     // Addon messages ("[❌] Comet — invalid API key") listed under the sources in the source menu.
     val addonNotices: List<AddonNotice> = emptyList(),
+    /** Connected home servers that cannot be reached or want a new sign-in. */
+    val homeServerNotices: List<AddonNotice> = emptyList(),
     val preferredSubtitleLang: String = "",
     val secondarySubtitleLang: String = "",
     val frameRateMatchingMode: String = "Off",
@@ -2291,7 +2296,7 @@ class PlayerViewModel @Inject constructor(
         val streamSrc = _uiState.value.selectedStream?.source.orEmpty()
 
         fun matchScore(sub: Subtitle): Int {
-            if (sub.isEmbedded) return 100
+            if (sub.isEmbedded || sub.isHomeServerFile) return 100
             return weightedSubtitleScore(streamSrc, sub.id)
         }
 
@@ -3179,7 +3184,7 @@ class PlayerViewModel @Inject constructor(
      * Select a stream for playback
      */
     fun selectStream(stream: StreamSource, resumePositionMs: Long? = null) {
-        subtitleMenuCandidates.entries.removeAll { it.value.isEmbedded }
+        subtitleMenuCandidates.entries.removeAll { it.value.isEmbedded || it.value.isHomeServerFile }
         streamSelectionJob?.cancel()
         playbackErrorReportJob?.cancel()
         listedSelectedStream = stream
@@ -3335,7 +3340,10 @@ class PlayerViewModel @Inject constructor(
                 selectedStreamUrl = url,
                 savedPosition = requestedResumePosition ?: _uiState.value.savedPosition,
                 streamSelectionNonce = _uiState.value.streamSelectionNonce + 1,
-                subtitles = _uiState.value.subtitles.filterNot { it.isEmbedded },
+                // A home server's subtitle files belong to one version of the film, like built-in ones.
+                subtitles = _uiState.value.subtitles.filterNot {
+                    it.isEmbedded || (it.isHomeServerFile && it !in selectedOriginal.subtitles)
+                },
                 selectedSubtitle = null,
                 isAiTranslating = false,
                 subtitleSelectionNonce = _uiState.value.subtitleSelectionNonce + 1,
@@ -7576,7 +7584,7 @@ class PlayerViewModel @Inject constructor(
      * there when it starts. Only lists are fetched; no link is resolved.
      */
     fun prefetchNextEpisode(next: EpisodeIdentity) {
-        if (isYouTubeVideo() || currentOfflineDownloadId != null) return
+        if (isYouTubeVideo()) return
         val streamId = currentImdbId?.takeIf { it.isNotBlank() } ?: "tmdb:$currentMediaId"
         nextEpisodePrefetchJob?.cancel()
         nextEpisodePrefetchJob = viewModelScope.launch {
@@ -8181,7 +8189,7 @@ class PlayerViewModel @Inject constructor(
             if (closing || playbackState == Player.STATE_ENDED) {
                 homeServerSessionReporter?.onStopped(position)
             } else {
-                homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying)
+                homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying, duration)
             }
         }
         if (progressDiscardedForIdle || duration <= 0) return null
@@ -8611,6 +8619,17 @@ class PlayerViewModel @Inject constructor(
             .ifBlank { currentTitle }
             .ifBlank { mediaRepository.getCachedItem(mediaType, currentMediaId)?.title.orEmpty() }
 
+        // Beside the lookup, as a server that is off takes long to say so. Not part of this job: the
+        // sources of a working server must not wait for it.
+        val lookupMediaId = currentMediaId
+        val serverProblems = viewModelScope.async { streamRepository.homeServerConnectionProblems() }
+        viewModelScope.launch {
+            val notices = homeServerNotices(serverProblems.await()) { resId, server ->
+                com.arflix.tv.util.appText(context, mediaRepository.contentLanguage, resId, server)
+            }
+            if (currentMediaId == lookupMediaId) _uiState.value = _uiState.value.copy(homeServerNotices = notices)
+        }
+
         val sources = if (mediaType == MediaType.MOVIE) {
             streamRepository.resolveMovieHomeServerSources(
                 imdbId = imdbId,
@@ -8634,9 +8653,11 @@ class PlayerViewModel @Inject constructor(
         currentCoroutineContext().ensureActive()
         val validSources = sources.filter { !it.url.isNullOrBlank() }
         if (validSources.isEmpty()) {
+            val problem = withTimeoutOrNull(3_000L) { serverProblems.await() }?.firstOrNull()
             finishSupplementalSourceLookupIfReady(
                 currentJob = currentCoroutineContext()[Job],
-                errorMessage = PlayerMessage.Res(R.string.player_error_no_streams_media_servers)
+                errorMessage = problem?.let { PlayerMessage.Res(it.reason.messageRes, listOf(it.serverName)) }
+                    ?: PlayerMessage.Res(R.string.player_error_no_streams_media_servers)
             )
             return
         }

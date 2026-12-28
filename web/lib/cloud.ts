@@ -14,7 +14,7 @@ import { mergeTvSessions, normalizeTvSession } from "./iptvSession";
 import { normalizeIptvPlaylist as normalizeRuntimeIptvPlaylist } from "./iptv";
 import { normalizeGroupNames } from "./iptvGroups";
 import { legacyStalkerFields, mergeStalkerPortalEdits, migrateIptvCloudState, migrateLegacyStalkerChannelIds, migrateLegacyStalkerKeys, normalizeStalkerPortals, portalsFromCloud } from "./stalkerPortals";
-import type { StalkerPortalEntry } from "./types";
+import type { HomeServerConfig, StalkerPortalEntry } from "./types";
 import { tmdbImageUrl } from "./mediaImages";
 import { applyRowLayoutModes, normalizedRowLayoutModes } from "./homeRows";
 import type { TraktToken } from "./trakt";
@@ -922,6 +922,13 @@ export async function mutateCloudPayload(auth: AuthClient, mutator: (root: RawPa
   mutationQueues.set(userId, task);
   try { await task; }
   finally { if (mutationQueues.get(userId) === task) mutationQueues.delete(userId); }
+}
+
+/** The home servers of the account's other profiles, to tell when one server login serves two people. */
+export async function pullHomeServersOfOtherProfiles(auth: AuthClient, profileId?: string | null): Promise<HomeServerConfig[]> {
+  const byProfile = objectRecord<unknown>((await pullRawPayload(auth)).profileSettingsById);
+  return Object.keys(byProfile).filter((id) => id !== profileId)
+    .flatMap((id) => settingsFromAndroidProfile(parseNestedJson(byProfile[id])).homeServers ?? []);
 }
 
 export async function pullCloudPayload(auth: AuthClient, profileId?: string | null): Promise<CloudPayload> {

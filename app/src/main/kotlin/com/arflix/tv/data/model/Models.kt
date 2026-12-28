@@ -459,6 +459,8 @@ data class QualityFilterConfig(
 @androidx.compose.runtime.Immutable
 data class HomeServerPlaybackSession(
     val serverUrl: String,
+    // Plex meldet über GET /:/timeline statt über /Sessions/Playing
+    val isPlex: Boolean = false,
     val itemId: String,
     val mediaSourceId: String,
     val playSessionId: String,

@@ -7,3 +7,7 @@ com.arflix.tv.ui.screens.player.engine.exoplayer.*
 com.arflix.tv.data.repository.SharedLookupsTest
 com.arflix.tv.data.repository.SubtitleFetchTimingTest
 com.arflix.tv.data.repository.SkipIntroRepositoryTest
+com.arflix.tv.data.repository.HomeServer*
+com.arflix.tv.data.repository.ContinueWatchingMergeTest
+com.arflix.tv.data.repository.TraktLocalWatchedSnapshotTest
+com.arflix.tv.data.repository.TraktContinueWatchingRefreshTest
