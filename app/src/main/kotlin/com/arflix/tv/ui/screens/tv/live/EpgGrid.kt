@@ -829,7 +829,7 @@ fun EpgGrid(
                             indexedGuideNowNext[ch.id],
                             clockTickMillis,
                         ) {
-                            mergeGuideSlices(nowNext[ch.id], indexedGuideNowNext[ch.id], clockTickMillis)
+                            FiptvGuideSmooth.rows.merge(ch.id, nowNext[ch.id], indexedGuideNowNext[ch.id], clockTickMillis)
                         }
                         val rowPrograms = remember(
                             rowGuide,
@@ -1012,7 +1012,7 @@ fun EpgGrid(
                                         epgLastMoveVertical[0] = true
                                         val targetChannel = channels.getOrNull(targetRowIdx)
                                         val targetPrograms = targetChannel?.let { targetCh ->
-                                            val merged = mergeGuideSlices(nowNext[targetCh.id], indexedGuideNowNext[targetCh.id], clockTickMillis)
+                                            val merged = FiptvGuideSmooth.rows.merge(targetCh.id, nowNext[targetCh.id], indexedGuideNowNext[targetCh.id], clockTickMillis)
                                             programsInWindow(merged, windowStartMillis, windowEndMillis)
                                         }.orEmpty()
                                         val targetHasFocusable = targetChannel != null &&

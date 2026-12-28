@@ -1699,7 +1699,7 @@ fun LiveTvScreen(
         val nextLoadedIds = (indexedGuideState.value.first + ids).let {
             if (it.size > 2048) it.toList().takeLast(2048).toSet() else it
         }
-        indexedGuideState.value = nextLoadedIds to retainGuideWindows(indexedGuideState.value.second, indexed, ids)
+        indexedGuideState.value = nextLoadedIds to FiptvGuideSmooth.prepare(indexedGuideState.value.second, indexed, ids, state.snapshot.nowNext)
         System.err.println(
             "[TV-Metrics] indexed guide visible=${indexed.size}/${ids.size} " +
                 "rows=${guideChannels.size} in ${System.currentTimeMillis() - startedAt}ms"
@@ -1709,17 +1709,7 @@ fun LiveTvScreen(
     val indexedGuideNowNext = remember(indexedGuideState.value.second, fiptvEpgOffsetVersion) {
         com.arflix.tv.fiptv.live.FiptvEpgOffset.apply(indexedGuideState.value.second)
     }
-    val effectiveGuideNowNext = remember(state.snapshot.nowNext, indexedGuideNowNext, guideQueryIds, guideClockMillis) {
-        HashMap(indexedGuideNowNext).apply {
-            guideQueryIds.forEach { id ->
-                mergeGuideSlices(
-                    state.snapshot.nowNext[id],
-                    indexedGuideNowNext[id],
-                    guideClockMillis,
-                )?.let { put(id, it) }
-            }
-        }
-    }
+    val effectiveGuideNowNext = rememberEffectiveGuide(state.snapshot.nowNext, indexedGuideNowNext, guideQueryIds, guideClockMillis)
     val currentNowNext = remember(playingChannelId, playingCatchupProgram, effectiveGuideNowNext, guideClockMillis) {
         playingCatchupProgram?.let { IptvNowNext(now = it) }
             ?: effectiveGuideNowNext[playingChannelId]?.atTime(guideClockMillis)
@@ -3304,6 +3294,7 @@ fun LiveTvScreen(
             }
     }
     FiptvLiveExtrasEffects(fiptvExtras, exoPlayer, activity)
+    FiptvGuideRefreshRate(exoPlayer, isFullScreen)
 
     val liveNetwork = rememberIptvNetworkWatch()
     val liveStreamGate = remember(exoPlayer) {
