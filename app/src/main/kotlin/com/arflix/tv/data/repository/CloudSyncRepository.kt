@@ -283,7 +283,13 @@ class CloudSyncRepository @Inject constructor(
             prefs[cloudSyncLastAppliedAtKey] = cloudUpdatedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
             prefs[androidx.datastore.preferences.core.intPreferencesKey("cloud_sync_last_applied_hash")] = payloadHash
         }
+        appliedPayloads.incrementAndGet()
     }
+
+    private val appliedPayloads = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** Zählt übernommene Konto-Stände; bleibt gleich, wenn ein Abruf nichts Neues brachte. */
+    val appliedPayloadGeneration: Long get() = appliedPayloads.get()
 
     enum class RestoreResult { RESTORED, NO_BACKUP, FAILED }
 

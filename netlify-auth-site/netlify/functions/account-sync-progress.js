@@ -20,6 +20,7 @@ const {
   saveSnapshotToBlobs
 } = require("./_backend");
 const { normalizeProgressOperation, applyProgressOperation } = require("./_sync-merge");
+const { notifyAccountChanged } = require("./_live");
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -89,6 +90,7 @@ exports.handler = async (event) => {
       // No appendSnapshotEvent here: those events store a full payload copy and
       // are not read by any client (account-sync-delta returns none), so a
       // checkpoint every few seconds would only multiply blob storage.
+      await notifyAccountChanged(identity, { origin: body.clientId, kind: "progress" });
       return json(200, { accepted: true, applied: true });
     }
     return json(409, { accepted: false, reason: "snapshot_write_conflict" });

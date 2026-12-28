@@ -3,7 +3,8 @@ package com.arflix.tv.data.repository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.asContextElement
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,10 +35,14 @@ class CloudSyncInvalidationBus @Inject constructor() {
     )
     val events: SharedFlow<CloudSyncInvalidation> = _events.asSharedFlow()
 
-    private val restoreDepth = AtomicInteger(0)
+    private val restoring = ThreadLocal<Boolean>()
 
+    /**
+     * Gilt nur innerhalb des Übernehmens selbst (ARVIO 2.7). Was der Nutzer währenddessen anderswo
+     * ändert, gehört nicht dazu und wird normal hochgeladen – wichtig, seit der Sofort-Sync oft abruft.
+     */
     val isApplyingRemoteState: Boolean
-        get() = restoreDepth.get() > 0
+        get() = restoring.get() == true
 
     fun markDirty(scope: CloudSyncScope, profileId: String? = null, reason: String = "") {
         if (isApplyingRemoteState) return
@@ -55,12 +60,6 @@ class CloudSyncInvalidationBus @Inject constructor() {
         )
     }
 
-    suspend fun <T> suppressDuringRemoteApply(block: suspend () -> T): T {
-        restoreDepth.incrementAndGet()
-        return try {
-            block()
-        } finally {
-            restoreDepth.updateAndGet { depth -> (depth - 1).coerceAtLeast(0) }
-        }
-    }
+    suspend fun <T> suppressDuringRemoteApply(block: suspend () -> T): T =
+        withContext(restoring.asContextElement(true)) { block() }
 }

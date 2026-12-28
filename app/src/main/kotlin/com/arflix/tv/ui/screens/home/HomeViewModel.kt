@@ -2555,8 +2555,15 @@ class HomeViewModel @Inject constructor(
         // (catalogs, addons, settings pushed by TV/phone). This ensures the UI
         // reflects the latest state without waiting for the next ON_RESUME.
         viewModelScope.launch {
+            realtimeSyncManager.historyEvents.collect {
+                refreshContinueWatchingOnly(force = true)
+                refreshWatchedBadges(force = true)
+            }
+        }
+        viewModelScope.launch {
             realtimeSyncManager.accountSyncEvents.collect {
                 loadHomeData()
+                refreshContinueWatchingOnly(force = true)
                 try {
                     launcherContinueWatchingRepository.refreshForCurrentProfile()
                 } catch (e: Exception) {

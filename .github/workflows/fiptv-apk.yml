@@ -25,6 +25,7 @@ on:
       - ".github/workflows/fiptv-probe.yml"
       - ".github/workflows/fiptv-epg.yml"
       - ".github/workflows/fiptv-android-check.yml"
+      - ".github/workflows/fiptv-sync-speicher.yml"
       - ".github/fiptv-tests.txt"
       - ".github/epg/**"
       - "screenshots/**"

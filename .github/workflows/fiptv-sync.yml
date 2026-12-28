@@ -72,6 +72,7 @@ jobs:
           node -e 'require("fs").writeFileSync("import.json", JSON.stringify({items:[{store:"account-sync",key:"ci/test.json",value:JSON.stringify({ok:true,text:"Grüße ".repeat(200000)}),metadata:{a:1}}]}))'
           echo "--- Import (großer Wert, mehrere Teile)"; curl -s -w " [%{http_code}]" -X POST -H "authorization: Bearer ci-migrate" -H "content-type: application/json" --data-binary @import.json http://127.0.0.1:8787/fiptv-admin/import; echo
           echo "--- Import ohne Schlüssel (403 erwartet)"; curl -s -o /dev/null -w "%{http_code}\n" -X POST -d '{}' http://127.0.0.1:8787/fiptv-admin/import
+          echo "--- Sofort-Sync (zwei Geräte)"; node scripts/live-test.mjs http://127.0.0.1:8787
           echo "--- D1-Inhalt"; npx wrangler d1 execute fiptv-sync --local --command "SELECT store, key, parts FROM blobs LIMIT 20"
           echo "--- Worker-Protokoll"; tail -n 60 ../wrangler-dev.log
 
@@ -132,3 +133,7 @@ jobs:
           echo "config: $code"
           code=$(curl -s -o /dev/null -w "%{http_code}" "$base/")
           echo "Startseite: $code"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Upgrade: websocket" -H "Connection: Upgrade" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" --http1.1 "$base/live")
+          echo "Sofort-Sync ohne Eintrittskarte: $code (401 erwartet)"; [ "$code" = 401 ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$base/.netlify/functions/account-live")
+          echo "Eintrittskarte ohne Anmeldung: $code (401 erwartet)"; [ "$code" = 401 ]

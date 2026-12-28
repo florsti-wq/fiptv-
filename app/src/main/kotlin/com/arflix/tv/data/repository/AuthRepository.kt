@@ -1745,11 +1745,23 @@ class AuthRepository @Inject constructor(
         )
     }
 
+    /** fIPTV Sofort-Sync: Kennung dieser laufenden App, damit sie ihre eigenen Meldungen überspringt. */
+    val syncClientId: String = java.util.UUID.randomUUID().toString()
+
+    /** Adresse und Eintrittskarte (eine Woche gültig) des Sofort-Sync-Kanals; null, wenn der Server ihn nicht anbietet. */
+    internal suspend fun getLiveChannel(): LiveChannelAccess? {
+        if (!Constants.USE_NETLIFY_CLOUD_SYNC || getCurrentUserIdForSync().isNullOrBlank()) return null
+        val json = JSONObject(callNetlifyFunction(url = Constants.ACCOUNT_LIVE_URL, body = JSONObject().toString()))
+        if (!json.optBoolean("enabled", false)) return null
+        return LiveChannelAccess(json.getString("url"), json.getString("ticket"))
+    }
+
     private suspend fun saveAccountSyncPayloadToNetlify(payload: String): Result<Unit> {
         return try {
             val payloadValue = try { JSONObject(payload) } catch (e: JSONException) { null } ?: payload
             val body = JSONObject()
                 .put("payload", payloadValue)
+                .put("clientId", syncClientId)
                 .toString()
             val responseBody = callNetlifyFunction(
                 url = Constants.NETLIFY_ACCOUNT_SYNC_PUSH_URL,

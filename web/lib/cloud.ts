@@ -1,4 +1,5 @@
 import { incognitoEnabled } from "./fiptvPlayerExtras";
+import { syncClientId, type LiveChannelAccess } from "./fiptvLiveSync";
 import { repairIptvPlaylistIds } from "./iptvPlaylistIdentity";
 import { exportResumeJson, mergeResumeJson, mergeResumeLists } from "./fiptvResume";
 import type { AuthClient } from "./auth";
@@ -811,6 +812,11 @@ async function fetchRawPayload(auth: AuthClient): Promise<RawPayload> {
   }
 }
 
+/** fIPTV Sofort-Sync: Adresse und Eintrittskarte des Kanals (lib/fiptvLiveSync.ts). */
+export async function liveChannelAccess(auth: AuthClient): Promise<LiveChannelAccess> {
+  return canUseBackendSync(auth) ? backendRequest<LiveChannelAccess>(auth, "account-live", { method: "GET" }) : { enabled: false };
+}
+
 /** Read the full account_sync_state payload object (shared with Android). */
 export async function pullRawPayload(auth: AuthClient): Promise<RawPayload> {
   if (!auth.session) return {};
@@ -845,7 +851,7 @@ async function writeRawPayload(auth: AuthClient, payload: RawPayload, baseUpdate
     // their absence here as a removal (netlify-auth-site _sync-merge.js).
     const result = await backendRequest<{ accepted?: boolean; reason?: string }>(auth, "account-sync-push", {
       method: "POST",
-      body: JSON.stringify(baseUpdatedAtMs ? { payload, baseUpdatedAtMs } : { payload })
+      body: JSON.stringify({ payload, clientId: syncClientId, ...(baseUpdatedAtMs ? { baseUpdatedAtMs } : {}) })
     });
     if (result.accepted !== true) {
       invalidateRawPayloadCache();
@@ -2011,7 +2017,7 @@ async function sendProgressOperation(auth: AuthClient, userId: string, operation
         method: "POST",
         keepalive,
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ ...operation, accessToken: token })
+        body: JSON.stringify({ ...operation, clientId: syncClientId, accessToken: token })
       }
     );
   } catch (error) {

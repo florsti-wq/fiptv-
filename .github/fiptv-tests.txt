@@ -14,3 +14,5 @@ com.arflix.tv.data.repository.TraktContinueWatchingRefreshTest
 com.arflix.tv.data.repository.FiptvKeptChannelsTest
 com.arflix.tv.data.repository.IptvEpgIndexMigrationTest
 com.arflix.tv.data.repository.IptvStoreRegressionTest
+com.arflix.tv.data.repository.LiveSync*
+com.arflix.tv.data.repository.CloudSyncInvalidationBusTest

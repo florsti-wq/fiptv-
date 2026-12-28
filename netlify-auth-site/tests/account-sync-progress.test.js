@@ -110,7 +110,8 @@ function endpoint(initial, { competing = null, alwaysConflict = false } = {}) {
   const identities = [];
   vm.runInNewContext(fs.readFileSync(require.resolve("../netlify/functions/account-sync-progress"), "utf8"), {
     exports, console,
-    require: (name) => name === "./_sync-merge" ? require("../netlify/functions/_sync-merge") : {
+    require: (name) => name === "./_sync-merge" ? require("../netlify/functions/_sync-merge")
+      : name === "./_live" ? { notifyAccountChanged: async () => {} } : {
       json: (statusCode, body) => ({ statusCode, body }),
       options: () => null,
       parseBody: (event) => JSON.parse(event.body),
