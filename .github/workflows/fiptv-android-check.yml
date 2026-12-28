@@ -1,0 +1,114 @@
+# fIPTV: prüft nur, ob der Android-Code kompiliert und die Tests laufen (keine APK, kein Release).
+# Läuft auf Zweigen „pruefen/…“, damit halbfertige Arbeit nicht als Update auf den Geräten landet.
+name: fIPTV Android prüfen
+
+on:
+  push:
+    branches: ["pruefen/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fiptv-android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Kompilieren und testen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v5
+
+      - name: Sync-Server-Adresse lesen (Datei sync-backend-url.txt, sonst bisherige)
+        run: |
+          url=$(grep -v '^#' sync-backend-url.txt 2>/dev/null | tr -d ' \r' | grep -m1 . || true)
+          echo "FIPTV_BACKEND=$url" >> "$GITHUB_ENV"
+          echo "Sync-Server: ${url:-(bisherige Adresse)}"
+      - name: Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Zugangsdaten eintragen (aus den Repository-Secrets)
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          APP_ANON_KEY: ${{ secrets.APP_ANON_KEY }}
+          # fIPTV: Datei sync-backend-url.txt (Cloudflare-Sync-Server) hat Vorrang
+          NETLIFY_BACKEND_URL: ${{ env.FIPTV_BACKEND || secrets.NETLIFY_BACKEND_URL }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          cp secrets.defaults.properties secrets.properties
+          # Unabhängig von ARVIO: dessen Server-Adressen und öffentliche Schlüssel aus den
+          # Vorgaben entfernen. Ohne eigene Secrets ist der Sync dann einfach aus.
+          for k in SUPABASE_URL SUPABASE_ANON_KEY APP_ANON_KEY NETLIFY_BACKEND_URL DISCORD_CLIENT_ID SIMKL_V2_CLIENT_ID; do
+            sed -i "/^$k=/d" secrets.properties
+          done
+          {
+            # Platzhalter statt leer: leere Werte erzeugen ungültigen Java-Code in BuildConfig
+            echo "SUPABASE_URL=https://supabase.invalid"
+            echo "SUPABASE_ANON_KEY=your-supabase-anon-key"
+            echo "APP_ANON_KEY=your-app-anon-key"
+            echo "NETLIFY_BACKEND_URL=your-netlify-backend-url"
+            echo "DISCORD_CLIENT_ID=your-discord-client-id"
+            echo "SIMKL_V2_CLIENT_ID=your-simkl-client-id"
+          } >> secrets.properties
+          for k in TMDB_API_KEY SUPABASE_URL SUPABASE_ANON_KEY APP_ANON_KEY NETLIFY_BACKEND_URL GOOGLE_WEB_CLIENT_ID TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_API_KEY; do
+            v="${!k}"
+            # Leerzeichen, Zeilenumbrüche und Anführungszeichen vom Kopieren entfernen
+            v="$(printf '%s' "$v" | tr -d '\r\n' | sed -e 's/^[[:space:]"'"'"']*//' -e 's/[[:space:]"'"'"']*$//')"
+            if [ -n "$v" ]; then
+              sed -i "/^$k=/d" secrets.properties
+              printf '%s=%s\n' "$k" "$v" >> secrets.properties
+              kind=""; case "$v" in eyJ*) kind=", Token-Format";; esac
+              echo "✓ $k gesetzt (${#v} Zeichen$kind)"
+            else
+              echo "– $k nicht gesetzt (Funktion bleibt aus)"
+            fi
+          done
+
+      # ARVIO lädt beim Bauen eine große Bibliothek von GitHub-Releases nach. Die zwischenspeichern und
+      # bei Zeitüberschreitungen (HTTP 504) mehrfach versuchen, statt den ganzen Build scheitern zu lassen.
+      - name: Zusatzbibliothek zwischenspeichern
+        uses: actions/cache@v4
+        with:
+          path: app/libs/sherpa-onnx-*.aar
+          key: sherpa-onnx-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: sherpa-onnx-
+
+      - name: Zusatzbibliothek laden (mit Wiederholung)
+        run: |
+          ver=$(grep -oP 'sherpaOnnxVersion = "\K[^"]+' app/build.gradle.kts)
+          sha=$(grep -oP 'sherpaOnnxSha256 = "\K[^"]+' app/build.gradle.kts)
+          f="app/libs/sherpa-onnx-$ver.aar"
+          mkdir -p app/libs
+          if [ -f "$f" ] && echo "$sha  $f" | sha256sum --check --status; then echo "aus dem Zwischenspeicher"; exit 0; fi
+          for i in 1 2 3 4 5 6; do
+            if curl -fsSL --retry 3 --retry-delay 10 -o "$f.part" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$ver/sherpa-onnx-$ver.aar" \
+               && echo "$sha  $f.part" | sha256sum --check --status; then
+              mv "$f.part" "$f"; echo "geladen"; exit 0
+            fi
+            echo "Versuch $i fehlgeschlagen, warte …"; sleep $((i*20))
+          done
+          echo "::error::Zusatzbibliothek sherpa-onnx konnte nicht geladen werden (GitHub-Downloads gestört?)"
+          exit 1
+
+      - name: Kompilieren
+        run: ./gradlew :app:compileSideloadDebugKotlin --no-daemon -PfiptvBuild=1
+
+      - name: Tests
+        run: |
+          args=""
+          for t in $(grep -v '^#' .github/fiptv-tests.txt); do args="$args --tests $t"; done
+          ./gradlew :app:testSideloadDebugUnitTest $args --no-daemon -PfiptvBuild=1

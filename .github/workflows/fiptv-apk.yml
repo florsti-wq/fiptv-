@@ -24,6 +24,8 @@ on:
       - ".github/workflows/fiptv-web-check.yml"
       - ".github/workflows/fiptv-probe.yml"
       - ".github/workflows/fiptv-epg.yml"
+      - ".github/workflows/fiptv-android-check.yml"
+      - ".github/fiptv-tests.txt"
       - ".github/epg/**"
       - "screenshots/**"
 
