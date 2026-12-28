@@ -353,6 +353,28 @@ internal class IptvEpgIndex(context: Context, databaseName: String = DATABASE_NA
         return value.coerceAtLeast(0)
     }
 
+    /**
+     * fIPTV (nach ARVIO 2.7 #1355): nimmt das Programm rund um jetzt für Sender mit [idPrefixes] in die
+     * Liste [toKey] mit. Zählt nicht als vollständiges Programm, das ganze wird trotzdem geladen.
+     */
+    fun carryOver(fromKey: String, toKey: String, idPrefixes: Set<String>, nowMs: Long) {
+        if (fromKey.isBlank() || toKey.isBlank() || fromKey == toKey || idPrefixes.isEmpty()) return
+        if (countPrograms(toKey) > 0) return
+        val ofSource = idPrefixes.joinToString(" OR ") { "(channel_id >= ? AND channel_id < ?)" }
+        val prefixArgs = idPrefixes.flatMap { listOf(it, it + Char.MAX_VALUE) }.toTypedArray<Any>()
+        writableDatabase.runInTransaction {
+            execSQL("UPDATE OR REPLACE epg_channel_aliases SET source_key = ? WHERE source_key = ? AND ($ofSource)",
+                arrayOf<Any>(toKey, fromKey, *prefixArgs))
+            execSQL("""UPDATE OR REPLACE epg_programs SET source_key = ?
+                WHERE source_key = ? AND end_ms > ? AND start_ms < ? AND ($ofSource
+                    OR channel_id IN (SELECT guide_id FROM epg_channel_aliases WHERE source_key = ?))""",
+                arrayOf<Any>(toKey, fromKey, nowMs - 3L * 60 * 60_000L, nowMs + 8L * 60 * 60_000L, *prefixArgs, toKey))
+            execSQL("""INSERT OR REPLACE INTO epg_sources(source_key, updated_ms, full_updated_ms, channel_count, program_count)
+                SELECT ?, ?, 0, COUNT(DISTINCT channel_id), COUNT(*) FROM epg_programs WHERE source_key = ?""",
+                arrayOf<Any>(toKey, nowMs, toKey))
+        }
+    }
+
     fun deleteSource(sourceKey: String) {
         if (sourceKey.isBlank()) return
         writableDatabase.runInTransaction {

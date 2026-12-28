@@ -1707,7 +1707,7 @@ class IptvRepository @Inject constructor(
         }
         groupOrderLocallyDirty = true
         if (sourceChanged) {
-            withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+            withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "save iptv config")
@@ -1749,7 +1749,7 @@ class IptvRepository @Inject constructor(
         }
         groupOrderLocallyDirty = true
         if (sourceChanged) {
-            withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+            withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "save iptv playlists")
@@ -1784,7 +1784,7 @@ class IptvRepository @Inject constructor(
         cachedStalkerApis = emptyMap()
         groupOrderLocallyDirty = true
         if (sourceChanged) {
-            withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+            withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "save stalker config")
@@ -1807,7 +1807,7 @@ class IptvRepository @Inject constructor(
         cachedStalkerApis = emptyMap()
         groupOrderLocallyDirty = true
         if (sourceChanged) {
-            withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+            withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "clear stalker config")
@@ -1851,7 +1851,7 @@ class IptvRepository @Inject constructor(
         cachedStalkerApis = emptyMap()
         groupOrderLocallyDirty = true
         if (sourceChanged) {
-            withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+            withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "save stalker portals")
@@ -2665,7 +2665,7 @@ class IptvRepository @Inject constructor(
         }
         groupOrderLocallyDirty = true
         cachedStalkerApis = emptyMap()
-        withContext(Dispatchers.IO) { deletePersistedSourceCaches(previousSourceKey) }
+        withContext(Dispatchers.IO) { replaceSavedSources(profileId, previousConfig, previousSourceKey) }
         invalidateCache()
         invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "clear iptv config")
     }
@@ -3163,6 +3163,7 @@ class IptvRepository @Inject constructor(
             }
 
             var playlistChanged = false
+            var everySourceAnswered = false
             val channels = if (!forcePlaylistReload && cachedChannels.isNotEmpty()) {
                 val isFresh = now - cachedPlaylistAt < playlistCacheMs
                 onProgress(
@@ -3223,7 +3224,8 @@ class IptvRepository @Inject constructor(
                                     "IptvRepository: playlist ${playlist.id} failed without blocking other providers: " +
                                         error.message
                                 )
-                                emptyList()
+                                // fIPTV (ARVIO 2.7): lieber die gespeicherten Sender zeigen als gar keine
+                                withContext(Dispatchers.IO) { savedChannelsOf(config, "${playlist.id}:") }
                             }
                             if (playlistChannels.isNotEmpty()) {
                                 val currentList = synchronized(playlistResultsLock) {
@@ -3247,6 +3249,7 @@ class IptvRepository @Inject constructor(
                         if (merged.isEmpty()) {
                             playlistErrors.firstOrNull { it != null }?.let { throw it }
                         }
+                        everySourceAnswered = playlistErrors.all { it == null }
                         merged
                     }
                 }.let { playlistChannels ->
@@ -3256,7 +3259,11 @@ class IptvRepository @Inject constructor(
                     if (stalkerApis.isNotEmpty()) {
                         cachedStalkerApis = stalkerApis
                     }
-                    val merged = playlistChannels + stalkerChannels
+                    val silentPortals = activeStalkerLiveTvPortals(config)
+                        .filter { portal -> stalkerChannels.none { it.id.startsWith("stalker:${portal.id}:") } }
+                    if (silentPortals.isNotEmpty()) everySourceAnswered = false
+                    val merged = playlistChannels + stalkerChannels +
+                        silentPortals.flatMap { savedChannelsOf(config, "stalker:${it.id}:") }
                     cachedChannels = merged
                     cachedGroupedChannels = buildGroupedChannels(merged)
                     cachedPlaylistAt = System.currentTimeMillis()
@@ -3281,6 +3288,7 @@ class IptvRepository @Inject constructor(
                     loadedAtMs = System.currentTimeMillis(),
                     persistChannels = true
                 )
+                if (everySourceAnswered) releaseKeptChannels(config)
             }
 
             if (allowNetworkEpgFetch) {
@@ -4473,7 +4481,8 @@ class IptvRepository @Inject constructor(
             var isCached = false
             val parsed = runCatching {
                 guideRequestBudget.request(candidate.url) {
-                    withTimeoutOrNull(12_000L) {
+                    // ARVIO 2.7: 30 s – ein großes Programm braucht auf langsamen Boxen länger als 12 s
+                    withTimeoutOrNull(30_000L) {
                         val jobContext = currentCoroutineContext()
                         runInterruptible(Dispatchers.IO) {
                             fetchAndParseEpg(
@@ -4546,7 +4555,8 @@ class IptvRepository @Inject constructor(
                 sourceKey = currentEpgIndexKey(config),
                 nowNext = nowNext,
                 updatedAtMs = updatedAtMs,
-                shouldAbort = liveTvInteractive::get
+                // ARVIO 2.7: nur ein großes Programm weicht dem laufenden Sender
+                shouldAbort = { nowNext.size > LargeIptvListChannelCount && liveTvInteractive.get() }
             )
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
@@ -4625,7 +4635,7 @@ class IptvRepository @Inject constructor(
                         System.err.println(
                             "IptvRepository: startup prefetch skipped failed playlist ${playlist.id}: ${error.message}"
                         )
-                        emptyList()
+                        withContext(Dispatchers.IO) { savedChannelsOf(config, "${playlist.id}:") }
                     }
                 }
             }.awaitAll().flatten()
@@ -4763,8 +4773,66 @@ class IptvRepository @Inject constructor(
         }
     }
 
-    private fun deletePersistedSourceCaches(sourceKey: String) {
-        runCatching { channelStore.deleteSource(sourceKey) }
+    // ── fIPTV (nach ARVIO 2.7): Sender unveränderter Listen bleiben, wenn eine andere dazukommt oder geht ──
+    private val keptChannels by lazy { FiptvKeptChannels(context) }
+
+    /** Anfang der Sender-IDs je Quelle, für alle Quellen, die in beiden Einstellungen gleich sind. */
+    private fun unchangedSourcePrefixes(previous: IptvConfig, next: IptvConfig): Set<String> {
+        val lists = activePlaylists(previous).associate { it.id to it.m3uUrl.trim() }
+        val portals = activeStalkerLiveTvPortals(previous).associate { it.id to (it.portalUrl.trim() to it.macAddress.trim()) }
+        return activePlaylists(next).filter { lists[it.id] == it.m3uUrl.trim() }.map { "${it.id}:" }.toSet() +
+            activeStalkerLiveTvPortals(next).filter { portals[it.id] == (it.portalUrl.trim() to it.macAddress.trim()) }
+                .map { "stalker:${it.id}:" }
+    }
+
+    private suspend fun keepUnchangedSources(profileId: String, previous: IptvConfig, previousKey: String): Boolean {
+        val next = observeConfig().first()
+        val nextKey = epgIndexKey(profileId, next)
+        if (nextKey == previousKey) return true
+        val prefixes = unchangedSourcePrefixes(previous, next)
+        if (prefixes.isEmpty()) return false
+        val guides = activePlaylists(previous).associate { it.id to Triple(it.epgUrl.trim(), it.epgUrls, it.epgEnabled ?: true) }
+        val changedGuides = activePlaylists(next)
+            .filter { guides[it.id] != Triple(it.epgUrl.trim(), it.epgUrls, it.epgEnabled ?: true) }
+            .map { "${it.id}:" }.toSet()
+        runCatching { epgIndex.carryOver(previousKey, nextKey, prefixes - changedGuides, System.currentTimeMillis()) }
+        // Zweimal geändert, bevor die neue Liste stand: die Sender liegen noch in der Liste davor.
+        val older = keptChannels.read(previousKey)
+        val kept = if (older == null || channelStore.count(previousKey) > 0) FiptvKeptChannels.Kept(previousKey, prefixes)
+            else older.copy(idPrefixes = older.idPrefixes intersect prefixes)
+        keptChannels.write(previousKey, null)
+        keptChannels.write(nextKey, kept.takeIf { it.listKey != nextKey && it.idPrefixes.isNotEmpty() })
+        if (older != null && older.listKey != kept.listKey && older.listKey != nextKey) channelStore.deleteSource(older.listKey)
+        return kept.listKey == previousKey && kept.idPrefixes.isNotEmpty()
+    }
+
+    private suspend fun replaceSavedSources(profileId: String, previous: IptvConfig, previousKey: String) {
+        val keep = runCatching { keepUnchangedSources(profileId, previous, previousKey) }.getOrDefault(false)
+        deletePersistedSourceCaches(previousKey, keepChannels = keep)
+    }
+
+    /** Gespeicherte Sender einer Quelle, die gerade nicht antwortet. */
+    private fun savedChannelsOf(config: IptvConfig, idPrefix: String): List<IptvChannel> {
+        val key = currentEpgIndexKey(config)
+        val stored = runCatching { channelStore.channelsWithPrefix(key, idPrefix) }.getOrDefault(emptyList())
+        if (stored.isNotEmpty()) return stored
+        val kept = keptChannels.read(key)?.takeIf { idPrefix in it.idPrefixes }
+        return kept?.let { runCatching { channelStore.channelsWithPrefix(it.listKey, idPrefix) }.getOrDefault(emptyList()) }
+            .orEmpty()
+            .ifEmpty { cachedChannels.filter { it.id.startsWith(idPrefix) } }
+    }
+
+    /** Alle Quellen haben geantwortet und die neue Liste ist gespeichert: die alte wird nicht mehr gebraucht. */
+    private fun releaseKeptChannels(config: IptvConfig) {
+        val key = currentEpgIndexKey(config)
+        val kept = keptChannels.read(key) ?: return
+        if (runCatching { channelStore.count(key) }.getOrDefault(0) == 0) return
+        keptChannels.write(key, null)
+        runCatching { channelStore.deleteSource(kept.listKey) }
+    }
+
+    private fun deletePersistedSourceCaches(sourceKey: String, keepChannels: Boolean = false) {
+        if (!keepChannels) runCatching { channelStore.deleteSource(sourceKey) }
         invalidatePagedChannelStoreCount()
         runCatching { epgIndex.deleteSource(sourceKey) }
         runCatching { cacheFile().delete() }
@@ -5266,6 +5334,7 @@ class IptvRepository @Inject constructor(
                 .distinct()
                 .takeLast(40),
         )
+        val previousActiveConfig = if (sourcesChanged && profileManager.getProfileIdSync() == safeProfileId) observeConfig().first() else null
         var preservedConcurrentEdit = false
         context.settingsDataStore.edit { prefs ->
             if (incomingFieldTimestamps != null &&
@@ -5309,6 +5378,9 @@ class IptvRepository @Inject constructor(
         if (preservedConcurrentEdit) return true
         groupOrderLocallyDirty = false
         if (sourcesChanged && profileManager.getProfileIdSync() == safeProfileId) {
+            previousActiveConfig?.let { previous ->
+                withContext(Dispatchers.IO) { runCatching { keepUnchangedSources(safeProfileId, previous, epgIndexKey(safeProfileId, previous)) } }
+            }
             cachedStalkerApis = emptyMap()
             invalidateCache()
         }

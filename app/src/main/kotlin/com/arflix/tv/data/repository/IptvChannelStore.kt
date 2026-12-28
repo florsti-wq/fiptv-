@@ -206,6 +206,18 @@ internal class IptvChannelStore(context: Context) : SQLiteOpenHelper(
     fun loadStartupChannels(sourceKey: String, fullLoadThreshold: Int, previewLimit: Int): List<IptvChannel> =
         if (count(sourceKey) > fullLoadThreshold) window(sourceKey, 0, previewLimit) else loadAll(sourceKey)
 
+    /** Alle Sender einer Quelle ([idPrefix] = Anfang ihrer IDs), in Reihenfolge. */
+    fun channelsWithPrefix(sourceKey: String, idPrefix: String): List<IptvChannel> {
+        if (sourceKey.isBlank() || idPrefix.isBlank()) return emptyList()
+        return readableDatabase.rawQuery(
+            "SELECT * FROM channels WHERE source_key = ? AND id >= ? AND id < ? ORDER BY ord",
+            arrayOf(sourceKey, idPrefix, idPrefix + Char.MAX_VALUE)
+        ).use { cursor ->
+            val cols = ColumnIndices(cursor)
+            ArrayList<IptvChannel>(cursor.count).apply { while (cursor.moveToNext()) add(readChannel(cursor, cols)) }
+        }
+    }
+
     /**
      * Windowed read — `ORDER BY ord LIMIT/OFFSET`. Pass [limit] < 0 for "all".
      * Used by the paged channel list so only the visible slice is materialised.
