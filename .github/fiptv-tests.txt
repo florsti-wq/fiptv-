@@ -16,3 +16,5 @@ com.arflix.tv.data.repository.IptvEpgIndexMigrationTest
 com.arflix.tv.data.repository.IptvStoreRegressionTest
 com.arflix.tv.data.repository.LiveSync*
 com.arflix.tv.data.repository.CloudSyncInvalidationBusTest
+com.arflix.tv.ui.screens.tv.live.FiptvGuideSmoothTest
+com.arflix.tv.ui.screens.tv.live.GuideContinuityTest
