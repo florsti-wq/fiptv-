@@ -1,0 +1,18 @@
+name: fIPTV kleine APKs testen
+on:
+  push:
+    branches: ["test-slim"]
+permissions:
+  contents: read
+jobs:
+  slim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          FIPTV_KEYSTORE_B64: ${{ secrets.FIPTV_KEYSTORE_B64 }}
+          FIPTV_KEYSTORE_PASSWORD: ${{ secrets.FIPTV_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$FIPTV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fiptv.keystore"
+          curl -fsSL -o fiptv.apk https://github.com/florsti-wq/fiptv-/releases/latest/download/fiptv.apk
+          FIPTV_KEYSTORE="$RUNNER_TEMP/fiptv.keystore" bash .github/scripts/fiptv-slim-apks.sh

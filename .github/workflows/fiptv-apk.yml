@@ -160,22 +160,7 @@ jobs:
           echo "version=$upstream.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           # Dazu je eine kleine Datei pro Gerätetyp; die App lädt beim Update von selbst die passende
           # (AbiSelector). fiptv.apk bleibt für die erste Installation und läuft überall.
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
-          for abi in arm64-v8a armeabi-v7a; do
-            cp "$apk" slim.apk
-            zip -q -d slim.apk $(unzip -Z1 slim.apk 'lib/*' | grep -v "^lib/$abi/")
-            "$tools/zipalign" -P 16 -f 4 slim.apk "fiptv-$abi.apk"
-            "$tools/apksigner" sign --ks "$RUNNER_TEMP/fiptv.keystore" --ks-key-alias fiptv \
-              --ks-pass env:FIPTV_KEYSTORE_PASSWORD --key-pass env:FIPTV_KEYSTORE_PASSWORD "fiptv-$abi.apk"
-            "$tools/zipalign" -c -P 16 4 "fiptv-$abi.apk"
-            "$tools/apksigner" verify "fiptv-$abi.apk"
-            a=$("$tools/apksigner" verify --print-certs fiptv.apk | grep "SHA-256" | head -n1)
-            b=$("$tools/apksigner" verify --print-certs "fiptv-$abi.apk" | grep "SHA-256" | head -n1)
-            [ -n "$a" ] && [ "$a" = "$b" ] || { echo "::error::Signatur von $abi weicht ab"; exit 1; }
-            unzip -Z1 "fiptv-$abi.apk" 'lib/*' | cut -d/ -f2 | sort | uniq -c
-          done
-          rm -f slim.apk *.idsig
-          ls -lh fiptv*.apk
+          FIPTV_KEYSTORE="$RUNNER_TEMP/fiptv.keystore" bash .github/scripts/fiptv-slim-apks.sh
 
       - name: Als Artefakt ablegen
         uses: actions/upload-artifact@v4
