@@ -296,6 +296,8 @@ android {
         }
         jniLibs {
             useLegacyPackaging = false  // Required for 16KB page size support
+            // fIPTV: Ohne eigene Telegram-Zugangsdaten bleibt die Funktion aus; ihre Bibliothek (37 MB) dann auch weg.
+            if ((localSecretValue("TELEGRAM_API_ID").toIntOrNull() ?: 0) <= 0) excludes += "lib/*/libtdjni.so"
             // sherpa-onnx's JNI library only needs libonnxruntime; its C/C++ API libraries are unused.
             excludes += setOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
         }

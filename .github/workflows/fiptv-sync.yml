@@ -60,7 +60,7 @@ jobs:
         run: |
           printf 'ARVIO_AUTH_SECRET=test-secret-0123456789abcdef0123456789abcdef\nAPP_ANON_KEY=test-anon-key-0123456789012345678901234567890123456789\nMIGRATE_TOKEN=ci-migrate\n' > .dev.vars
           npx wrangler d1 execute fiptv-sync --local --file schema.sql
-          (npx wrangler dev --local --port 8787 > ../wrangler-dev.log 2>&1 &)
+          (npx wrangler dev --test-scheduled --local --port 8787 > ../wrangler-dev.log 2>&1 &)
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/fiptv-health > /dev/null && break; sleep 1; done
           echo "--- health"; curl -s http://127.0.0.1:8787/fiptv-health || { echo "Worker startet nicht:"; cat ../wrangler-dev.log; exit 1; }; echo
           echo "--- config"; curl -s -w " [%{http_code}]" http://127.0.0.1:8787/.netlify/functions/config; echo
@@ -73,6 +73,9 @@ jobs:
           echo "--- Import (großer Wert, mehrere Teile)"; curl -s -w " [%{http_code}]" -X POST -H "authorization: Bearer ci-migrate" -H "content-type: application/json" --data-binary @import.json http://127.0.0.1:8787/fiptv-admin/import; echo
           echo "--- Import ohne Schlüssel (403 erwartet)"; curl -s -o /dev/null -w "%{http_code}\n" -X POST -d '{}' http://127.0.0.1:8787/fiptv-admin/import
           echo "--- Sofort-Sync (zwei Geräte)"; node scripts/live-test.mjs http://127.0.0.1:8787
+          echo "--- Sicherung (nächtlicher Lauf, zweimal)"
+          for i in 1 2; do curl -s "http://127.0.0.1:8787/__scheduled?cron=17+3+*+*+*"; echo; sleep 2; done
+          node scripts/backup-test.mjs
           echo "--- D1-Inhalt"; npx wrangler d1 execute fiptv-sync --local --command "SELECT store, key, parts FROM blobs LIMIT 20"
           echo "--- Worker-Protokoll"; tail -n 60 ../wrangler-dev.log
 
