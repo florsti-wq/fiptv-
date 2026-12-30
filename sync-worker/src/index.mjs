@@ -6,6 +6,7 @@ import { functions } from "./functions.generated.mjs";
 import * as blobsModule from "./blobs-d1.cjs";
 import * as liveModule from "../../netlify-auth-site/netlify/functions/_live.js";
 import { AccountLive, openLive } from "./account-live.mjs";
+import { backupAccounts } from "./backup.mjs";
 import * as sportsWarm from "../../netlify-auth-site/netlify/functions/sports-metadata-warm.mjs";
 
 function pick(mod) {
@@ -161,6 +162,7 @@ export default {
       ctx.waitUntil(Promise.resolve(sportsWarm.default()).catch((error) => console.error("[sports-metadata-warm]", error)));
       return;
     }
+    ctx.waitUntil(backupAccounts(env.DB).then((r) => console.log("[sicherung]", JSON.stringify(r))).catch((error) => console.error("[sicherung]", error)));
     const cleanup = functions["retention-cleanup"] && pick(functions["retention-cleanup"]);
     if (cleanup) {
       const event2 = { path: "/.netlify/functions/retention-cleanup", httpMethod: "POST", headers: {}, queryStringParameters: {}, body: null, isBase64Encoded: false };

@@ -56,6 +56,10 @@ object FiptvSpace {
 
     val paletteNames = listOf("Magenta und Türkis", "Feuer und Eis", "Smaragd und Violett", "Bei jedem Start anders")
 
+    /** Letzter Tastendruck: Solange geblättert wird, steht die Galaxie still und lässt der Seite die ganze Leistung. */
+    @Volatile var lastKeyAt = 0L
+    internal const val REST_MS = 900L
+
     private var appContext: Context? = null
 
     fun init(context: Context) {
@@ -282,6 +286,12 @@ fun FiptvSpaceBackground(modifier: Modifier = Modifier, fadeTop: Boolean = false
             var start = 0L
             var last = 0L
             while (true) {
+                val rest = FiptvSpace.lastKeyAt + FiptvSpace.REST_MS - android.os.SystemClock.uptimeMillis()
+                if (rest > 0L) {
+                    kotlinx.coroutines.delay(rest)
+                    start = 0L // genau dort weiter, wo sie stehen blieb
+                    continue
+                }
                 withFrameNanos { n ->
                     if (start == 0L) start = n - (t * 1e9f).toLong()
                     if (n - last >= 33_000_000L) {

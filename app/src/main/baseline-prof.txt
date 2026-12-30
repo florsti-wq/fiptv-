@@ -33341,3 +33341,5 @@ HSPLcom/arflix/tv/ui/screens/home/**->**(**)**
 Lcom/arflix/tv/ui/screens/home/**;
 HSPLcom/arflix/tv/ui/components/**->**(**)**
 Lcom/arflix/tv/ui/components/**;
+HSPLcom/arflix/tv/fiptv/**->**(**)**
+Lcom/arflix/tv/fiptv/**;

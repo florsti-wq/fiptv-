@@ -591,6 +591,7 @@ class MainActivity : ComponentActivity() {
         if (com.arflix.tv.fiptv.FiptvIntro.consumeKey()) return true
         // fIPTV: Navigationsklick und OK-Ton
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            com.arflix.tv.fiptv.FiptvSpace.lastKeyAt = android.os.SystemClock.uptimeMillis()
             when (event.keyCode) {
                 android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
                 android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT ->
